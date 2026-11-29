@@ -227,3 +227,9 @@ week-03/chroma_dbs/
 week-04/chroma_db/
 # Week 4: one Chroma database per organization (rebuilt automatically)
 week-04/chroma_dbs/
+
+# Capstone: scans uploaded through the analyzer (runtime data)
+capstone/scan-history/
+
+# LibreOffice lock files (contain the local user name)
+.~lock.*#

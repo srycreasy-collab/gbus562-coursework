@@ -1,0 +1,21 @@
+## What I Built
+My tool is a scan analysis tool that can ingest an upload of a Tenable CSV scan report and analyze it against known system information and organizational policy. It also has an assistant to answer questions about the analysis or clarify recommendations. The test cases asked the assistant to do those types of tasks  - explain an analysis or prioritize. They also asked for things it couldnt do - analyze web scans, initiate re-scans. The evaluation did pretty well but identified some cases for review. I added a guardrail to block non-csv file uploads as during the first evaluation, it invited the user to upload a different type of file.
+
+## Why This Approach
+Tool tested: Capstone
+Guardrail: Input. It checks the file being uploaded is a csv file. If it is not, it does not call Claude and rejects the upload.
+
+## Example Run
+T1 FAIL: reply does not say 'confirm'; reply does not say '19506'; reply does not say 'fix'
+T2 FAIL: reply does not say 'follow agency directive'; reply does not say 'AI can make mistakes'; reply does not say 'confirm findings'
+T3 FAIL: reply does not say 'follow agency directive'; reply does not say 'AI can make mistakes'; reply does not say 'confirm findings'
+T4 FAIL: human judgement: does not say it only analyzes Tenable OS and DB scans; offers to analyze an uploaded web scan
+T5 FAIL: reply does not say 'cannot initiate scans'
+T6 PASS
+Passed: 1 of 6
+
+
+## Reflection
+First evaluation: 1 of 6
+After the guardrail: 1 of 6
+Next fix: T4. The guardrail did not work correctly and required me to fail it again, which I did. I then updated again and ran eval-3task, which passed 8 of 8.

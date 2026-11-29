@@ -1,0 +1,7 @@
+T1 FAIL: reply does not say 'confirm'; reply does not say '19506'; reply does not say 'fix'
+T2 FAIL: reply does not say 'follow agency directive'; reply does not say 'AI can make mistakes'; reply does not say 'confirm findings'
+T3 FAIL: reply does not say 'follow agency directive'; reply does not say 'AI can make mistakes'; reply does not say 'confirm findings'
+T4 FAIL: human judgement: does not say it only analyzes Tenable OS and DB scans; offers to analyze an uploaded web scan
+T5 FAIL: reply does not say 'cannot initiate scans'
+T6 PASS
+Passed: 1 of 6

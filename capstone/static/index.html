@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FISMA Scan Analyzer</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --text: #1f1e1b; --muted: #6b6860; --border: #dcd9d0;
+    --accent: #c15f3c; --accent-text: #ffffff; --soft: #f1efe9;
+    --you-bg: #fbf1ec; --you-edge: #c15f3c; --claude-bg: #ffffff; --claude-edge: #8a8577;
+    --error-bg: #fdecec; --error-edge: #c0392b;
+    --crit: #b3261e; --high: #c8611a; --med: #a78a12; --low: #4f7a3a; --info: #5b7bb2;
+    --ok: #2e7d4f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1b19; --panel: #262522; --text: #ece9e2; --muted: #a29e94; --border: #3d3b36;
+      --accent: #d97757; --accent-text: #1c1b19; --soft: #2f2d29;
+      --you-bg: #33261f; --you-edge: #d97757; --claude-bg: #2c2b28; --claude-edge: #8a8577;
+      --error-bg: #3a2222; --error-edge: #e06c5f;
+      --crit: #ef6b62; --high: #f0954f; --med: #d9bd4a; --low: #8cbf6f; --info: #7d9bd1; --ok: #6cc391;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header.top { display: flex; align-items: baseline; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  header.top h1 { margin: 0; font-size: 19px; }
+  header.top .muted { font-size: 13px; }
+  .muted { color: var(--muted); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; padding: 18px 20px 40px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 1050px) { .layout { grid-template-columns: 1fr; } .chat { position: static !important; height: 640px !important; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 16px; margin: 0 0 10px; }
+  .card h3 { font-size: 14px; margin: 14px 0 6px; }
+  label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+  select, input[type=file], textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
+  select { min-width: 210px; }
+  button { font: inherit; border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+  .status { margin-top: 10px; font-size: 14px; min-height: 21px; }
+  .status.error { color: var(--error-edge); }
+  .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; vertical-align: -1px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .chip { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: var(--soft); border: 1px solid var(--border); white-space: nowrap; }
+  .sev { font-weight: 600; font-size: 12px; padding: 1px 7px; border-radius: 4px; color: #fff; white-space: nowrap; }
+  .sev.Critical { background: var(--crit); } .sev.High { background: var(--high); } .sev.Medium { background: var(--med); } .sev.Low { background: var(--low); }
+  @media (prefers-color-scheme: dark) { .sev { color: #1c1b19; } }
+  .cat { font-size: 12px; padding: 1px 7px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
+  .cat.critical { color: var(--crit); } .cat.remediate { color: var(--high); } .cat.likely_false_positive { color: var(--info); } .cat.accepted_risk { color: var(--ok); }
+  .trend { font-size: 12px; white-space: nowrap; } .trend.reappeared { color: var(--crit); font-weight: 600; } .trend.new { color: var(--high); } .trend.persisting { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  tr.finding { cursor: pointer; } tr.finding:hover td { background: var(--soft); }
+  tr.detail td { background: var(--soft); padding: 10px 14px 14px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; }
+  @media (max-width: 800px) { .detail-grid { grid-template-columns: 1fr; } }
+  .detail-grid div { font-size: 13.5px; }
+  ol, ul { margin: 4px 0; padding-left: 22px; } li { margin: 3px 0; }
+  .item { border-left: 3px solid var(--border); padding: 6px 12px; margin: 8px 0; }
+  .item.critical { border-color: var(--crit); } .item.likely_false_positive { border-color: var(--info); }
+  .item .title { font-weight: 600; }
+  .item p { margin: 4px 0; }
+  .late { color: var(--crit); font-weight: 600; }
+  .hidden { display: none !important; }
+  .chat { position: sticky; top: 16px; height: calc(100vh - 100px); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+  .chat .head { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  .chat .head h2 { margin: 0; flex: 1; }
+  .log { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { border-left: 3px solid; border-radius: 6px; padding: 8px 11px; font-size: 14px; }
+  .msg .label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 2px; }
+  .msg.you { background: var(--you-bg); border-color: var(--you-edge); white-space: pre-wrap; }
+  .msg.claude { background: var(--claude-bg); border-color: var(--claude-edge); border: 1px solid var(--border); border-left: 3px solid var(--claude-edge); }
+  .msg.error { background: var(--error-bg); border-color: var(--error-edge); }
+  .msg.claude p { margin: 4px 0; } .msg.claude table { font-size: 12.5px; margin: 6px 0; }
+  .msg.claude pre { background: var(--soft); padding: 8px; border-radius: 6px; overflow-x: auto; font-size: 12.5px; white-space: pre-wrap; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--soft); padding: 0 3px; border-radius: 3px; }
+  .composer { border-top: 1px solid var(--border); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .composer textarea { width: 100%; resize: vertical; min-height: 64px; }
+  .composer .row { justify-content: space-between; align-items: center; }
+  .suggest { display: flex; flex-wrap: wrap; gap: 6px; }
+  .suggest button { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; }
+  .empty { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>FISMA Scan Analyzer</h1>
+  <span class="muted">Compare a vulnerability scan with the system's ATO package and policies &middot; <span id="modelName"></span></span>
+</header>
+
+<div class="layout">
+<main>
+  <section class="card">
+    <h2>Upload a scan</h2>
+    <div class="row">
+      <div>
+        <label for="system">System</label>
+        <select id="system"></select>
+      </div>
+      <div>
+        <label for="file">Scan report (Tenable CSV export)</label>
+        <input id="file" type="file" accept=".csv,text/csv">
+      </div>
+      <button id="analyzeBtn" class="primary" type="button" disabled>Analyze</button>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <div>
+        <label for="history">Or open a stored scan</label>
+        <select id="history"><option value="">No stored scans</option></select>
+      </div>
+      <button id="openBtn" type="button" disabled>Open</button>
+      <button id="reanalyzeBtn" type="button" class="hidden">Re-run analysis</button>
+      <button id="exportBtn" type="button" class="hidden">Export Markdown</button>
+    </div>
+    <div id="status" class="status"></div>
+  </section>
+
+  <div id="results" class="hidden">
+    <section class="card" id="scanCard"></section>
+    <section class="card"><h2>Summary</h2><div id="summary"></div><h3>Work in this order</h3><ol id="priority"></ol></section>
+    <section class="card"><h2>Critical findings</h2><div id="critical"></div></section>
+    <section class="card"><h2>Likely false positives</h2><div id="fps"></div></section>
+    <section class="card">
+      <h2>All findings &amp; remediation</h2>
+      <div class="muted" style="font-size:13px;margin-bottom:6px">Click a row for the assessment, remediation steps and the facts code found.</div>
+      <table><thead><tr><th>Pri</th><th>Plugin</th><th>Finding</th><th>Severity</th><th>Hosts</th><th>Deadline</th><th>Trend</th><th>Category</th></tr></thead><tbody id="findings"></tbody></table>
+    </section>
+    <section class="card"><h2>POA&amp;M actions</h2><div id="poam"></div></section>
+    <section class="card"><h2>Trends</h2><ul id="trendNotes"></ul><div id="timeline"></div></section>
+    <section class="card"><h2>Scan quality &amp; coverage</h2><ul id="quality"></ul></section>
+    <section class="card"><h2>Scan vs. documents</h2><ul id="discrepancies"></ul></section>
+    <section class="card"><h2>Other recommendations</h2><ul id="other"></ul></section>
+  </div>
+</main>
+
+<aside class="card chat">
+  <div class="head"><h2>Assistant</h2><button id="newChatBtn" type="button" disabled>New conversation</button></div>
+  <div id="log" class="log"><div class="empty">Analyze or open a scan, then ask questions about it here.</div></div>
+  <div class="composer">
+    <div class="suggest" id="suggest">
+      <button type="button">What should I fix first this week?</button>
+      <button type="button">Draft a POA&amp;M entry for the most urgent finding</button>
+      <button type="button">Why do you think this is a false positive?</button>
+      <button type="button">What changed since the last scan?</button>
+    </div>
+    <textarea id="prompt" placeholder="Ask about the analysis (Ctrl+Enter to send)" disabled></textarea>
+    <div class="row"><span class="muted" style="font-size:12px">Answers use the ATO package, policies, scan and analysis.</span><button id="sendBtn" class="primary" type="button" disabled>Send</button></div>
+  </div>
+</aside>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const systemEl = $("system"), fileEl = $("file"), analyzeBtn = $("analyzeBtn"), historyEl = $("history"),
+        openBtn = $("openBtn"), reanalyzeBtn = $("reanalyzeBtn"), exportBtn = $("exportBtn"), statusEl = $("status"),
+        logEl = $("log"), promptEl = $("prompt"), sendBtn = $("sendBtn"), newChatBtn = $("newChatBtn");
+
+  let current = null;   // the record shown: {id, system, scan, coverage, findings, history, analysis, chat}
+  let busy = false;
+  let timer = null;
+
+  // ------------------------------------------------------------------ helpers
+  function esc(text) {
+    return String(text ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  }
+  function el(tag, attrs = {}, html = "") {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    node.innerHTML = html;
+    return node;
+  }
+  async function api(path, body) {
+    const options = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+    const response = await fetch(path, options);
+    const data = await response.json().catch(() => ({ error: `Server returned ${response.status}` }));
+    if (!response.ok || data.error) throw new Error(data.error || `Server returned ${response.status}`);
+    return data;
+  }
+  function setStatus(text, kind = "") {
+    clearInterval(timer);
+    statusEl.className = "status " + kind;
+    statusEl.textContent = text;
+  }
+  function setWorking(text) {
+    const start = Date.now();
+    const draw = () => { statusEl.className = "status"; statusEl.innerHTML = `<span class="spinner"></span>${esc(text)} (${Math.round((Date.now() - start) / 1000)}s)`; };
+    clearInterval(timer); draw(); timer = setInterval(draw, 1000);
+  }
+  function setBusy(value) {
+    busy = value;
+    analyzeBtn.disabled = value || !fileEl.files.length;
+    openBtn.disabled = value || !historyEl.value;
+    reanalyzeBtn.disabled = value;
+    const chatReady = !value && current && current.analysis;
+    sendBtn.disabled = !chatReady; promptEl.disabled = !chatReady; newChatBtn.disabled = !chatReady;
+  }
+
+  // Small, safe Markdown renderer for chat replies (escapes first, then formats).
+  function inline(text) {
+    return esc(text)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+  }
+  function markdown(src) {
+    const lines = src.replace(/\r/g, "").split("\n");
+    const out = []; let list = null; let i = 0;
+    const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+    while (i < lines.length) {
+      const line = lines[i];
+      if (line.startsWith("```")) {
+        closeList(); const code = []; i++;
+        while (i < lines.length && !lines[i].startsWith("```")) code.push(lines[i++]);
+        out.push(`<pre>${esc(code.join("\n"))}</pre>`); i++; continue;
+      }
+      if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+        closeList();
+        const cells = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => inline(c.trim()));
+        let html = "<table><thead><tr>" + cells(line).map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
+        i += 2;
+        while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) html += "<tr>" + cells(lines[i++]).map(c => `<td>${c}</td>`).join("") + "</tr>";
+        out.push(html + "</tbody></table>"); continue;
+      }
+      let m;
+      if ((m = line.match(/^(#{1,4})\s+(.*)/))) { closeList(); out.push(`<p><strong>${inline(m[2])}</strong></p>`); }
+      else if ((m = line.match(/^\s*[-*]\s+(.*)/))) { if (list !== "ul") { closeList(); out.push("<ul>"); list = "ul"; } out.push(`<li>${inline(m[1])}</li>`); }
+      else if ((m = line.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== "ol") { closeList(); out.push("<ol>"); list = "ol"; } out.push(`<li>${inline(m[1])}</li>`); }
+      else if (line.trim() === "") { closeList(); }
+      else { closeList(); out.push(`<p>${inline(line)}</p>`); }
+      i++;
+    }
+    closeList();
+    return out.join("");
+  }
+
+  // ------------------------------------------------------------------ systems & history
+  async function loadSystems() {
+    try {
+      const data = await api("/api/systems");
+      $("modelName").textContent = data.model;
+      systemEl.replaceChildren(...data.systems.map(s => el("option", { value: s.id }, `${esc(s.id)} &ndash; ${esc(s.name)}`)));
+      await loadHistory();
+    } catch (error) { setStatus(error.message, "error"); }
+  }
+  async function loadHistory(selectId) {
+    const data = await api(`/api/history?system=${encodeURIComponent(systemEl.value)}`);
+    const scans = data.scans.slice().reverse();
+    historyEl.replaceChildren(scans.length ? el("option", { value: "" }, `Choose one of ${scans.length} stored scan(s)`) : el("option", { value: "" }, "No stored scans"));
+    for (const s of scans) {
+      const c = s.severity_counts || {};
+      historyEl.append(el("option", { value: s.id },
+        `${esc(s.scan_date)} · ${esc(s.scan_name)} · C${c.Critical ?? 0}/H${c.High ?? 0}/M${c.Medium ?? 0}${s.analyzed ? "" : " · not analyzed"}`));
+    }
+    if (selectId) historyEl.value = selectId;
+    setBusy(busy);
+  }
+
+  // ------------------------------------------------------------------ analyze / open
+  async function analyze() {
+    const file = fileEl.files[0];
+    if (!file || busy) return;
+    if (!file.name.toLowerCase().endsWith(".csv")) { setStatus("Only CSV scan exports are supported for now.", "error"); return; }
+    setBusy(true);
+    setWorking(`Analyzing ${file.name} against the ${systemEl.value} documents. This usually takes a minute or two`);
+    try {
+      const csv = await file.text();
+      const record = await api("/api/analyze", { system: systemEl.value, filename: file.name, content_type: file.type, csv });
+      show(record);
+      setStatus(`Analysis complete. The scan is stored, so later scans of ${record.system} will show trends against it.`);
+      await loadHistory(record.id);
+    } catch (error) { setStatus(error.message, "error"); }
+    setBusy(false);
+  }
+  async function openStored() {
+    if (!historyEl.value || busy) return;
+    setBusy(true); setWorking("Loading");
+    try {
+      const record = await api(`/api/record?system=${encodeURIComponent(systemEl.value)}&id=${encodeURIComponent(historyEl.value)}`);
+      show(record);
+      setStatus(record.analysis ? "" : "This scan is stored but has no analysis yet. Use Re-run analysis.");
+    } catch (error) { setStatus(error.message, "error"); }
+    setBusy(false);
+  }
+  async function reanalyze() {
+    if (!current || busy) return;
+    setBusy(true); setWorking("Re-running the analysis");
+    try { show(await api("/api/reanalyze", { system: current.system, id: current.id })); setStatus("Analysis updated."); await loadHistory(current.id); }
+    catch (error) { setStatus(error.message, "error"); }
+    setBusy(false);
+  }
+
+  // ------------------------------------------------------------------ rendering
+  function list(id, items, empty = "Nothing to report.") {
+    const node = $(id);
+    node.replaceChildren(...(items && items.length ? items.map(t => el("li", {}, inline(t))) : [el("li", { class: "muted" }, empty)]));
+  }
+  function codeFact(pluginId) { return current.findings.find(f => f.plugin_id === pluginId) || {}; }
+  function aiFinding(pluginId) { return (current.analysis?.findings || []).find(f => f.plugin_id === pluginId); }
+  function hostsText(f) { const hosts = (f.hosts || []).map(h => h.host); return hosts.join(", ") + (f.more_hosts?.length ? ` +${f.more_hosts.length} more` : ""); }
+
+  function show(record) {
+    current = record;
+    $("results").classList.remove("hidden");
+    reanalyzeBtn.classList.remove("hidden");
+    exportBtn.classList.toggle("hidden", !record.analysis);
+    renderScan();
+    renderAnalysis();
+    renderChat();
+    setBusy(false);
+  }
+
+  function renderScan() {
+    const s = current.scan, cov = current.coverage || {}, counts = current.severity_counts || {};
+    const cred = s.credentialed ? `<span class="chip" style="color:var(--ok)">Credentialed</span>` : `<span class="chip" style="color:var(--crit)">Uncredentialed: does not satisfy policy</span>`;
+    $("scanCard").innerHTML = `
+      <h2>${esc(s.scan_name)} <span class="muted" style="font-weight:400">&middot; ${esc(current.system)} &middot; ${esc(s.scan_date)}</span></h2>
+      <div class="chips">${cred}
+        ${["Critical", "High", "Medium", "Low"].map(k => `<span class="chip"><span class="sev ${k}">${k}</span> ${counts[k] ?? 0}</span>`).join("")}
+        <span class="chip">${cov.hosts_scanned ?? "?"} hosts scanned</span>
+        <span class="chip">${cov.credentialed_coverage_pct ?? "?"}% credentialed coverage of inventory</span>
+        <span class="chip">${current.history?.prior_scans ?? 0} earlier scan(s) stored</span>
+      </div>
+      <div class="muted" style="font-size:13px">${esc(s.filename || "")} ${s.scan_type ? "&middot; " + esc(s.scan_type) : ""}</div>`;
+  }
+
+  function renderAnalysis() {
+    const a = current.analysis;
+    if (!a) {
+      $("summary").innerHTML = `<p class="muted">No analysis yet.</p>`;
+      for (const id of ["priority", "critical", "fps", "findings", "poam", "trendNotes", "quality", "discrepancies", "other", "timeline"]) $(id).replaceChildren();
+      return;
+    }
+    $("summary").innerHTML = `<p>${inline(a.summary)}</p>`;
+    $("priority").replaceChildren(...a.priority_order.map(p => {
+      const f = codeFact(p.plugin_id), ai = aiFinding(p.plugin_id);
+      return el("li", {}, `<strong>${esc(ai?.name || f.name || p.plugin_id)}</strong> <span class="muted">(${esc(p.plugin_id)})</span> &mdash; ${inline(p.reason)}`);
+    }));
+
+    const block = (f, cls) => {
+      const c = codeFact(f.plugin_id);
+      return `<div class="item ${cls}"><div class="title">${esc(f.priority)} &middot; ${esc(f.name)} <span class="muted">(${esc(f.plugin_id)})</span>
+        ${c.policy_severity ? `<span class="sev ${c.policy_severity}">${c.policy_severity}</span>` : ""}</div>
+        <p class="muted" style="font-size:13px">${esc(hostsText(c))}</p><p>${inline(f.assessment)}</p>
+        ${f.remediation_steps.length ? `<ol>${f.remediation_steps.map(s => `<li>${inline(s)}</li>`).join("")}</ol>` : ""}</div>`;
+    };
+    const crit = a.findings.filter(f => f.category === "critical");
+    const fps = a.findings.filter(f => f.category === "likely_false_positive");
+    $("critical").innerHTML = crit.length ? crit.map(f => block(f, "critical")).join("") : `<p class="muted">No findings rated critical.</p>`;
+    $("fps").innerHTML = fps.length ? fps.map(f => block(f, "likely_false_positive")).join("") : `<p class="muted">No likely false positives identified.</p>`;
+
+    const order = { P1: 1, P2: 2, P3: 3, P4: 4 };
+    const rows = [];
+    const seen = new Set();
+    for (const f of [...a.findings].sort((x, y) => order[x.priority] - order[y.priority])) {
+      seen.add(f.plugin_id);
+      rows.push(findingRows(f, codeFact(f.plugin_id)));
+    }
+    for (const c of current.findings.filter(c => !seen.has(c.plugin_id))) rows.push(findingRows(null, c));
+    $("findings").replaceChildren(...rows.flat());
+
+    $("poam").innerHTML = a.poam_actions.length ? `<table><thead><tr><th>Action</th><th>POA&amp;M</th><th>Plugin</th><th>Details</th></tr></thead><tbody>${
+      a.poam_actions.map(p => `<tr><td><strong>${esc(p.action)}</strong></td><td>${esc(p.poam_id || "new")}</td><td>${esc(p.plugin_id)}</td><td>${inline(p.details)}</td></tr>`).join("")}</tbody></table>`
+      : `<p class="muted">No POA&amp;M changes suggested.</p>`;
+
+    list("trendNotes", a.trend_observations);
+    renderTimeline();
+    list("quality", a.scan_quality_notes);
+    list("discrepancies", a.document_discrepancies);
+    list("other", a.other_recommendations);
+  }
+
+  function findingRows(ai, c) {
+    const tr = el("tr", { class: "finding" });
+    const trend = c.trend?.status || "";
+    const late = c.past_deadline ? `<span class="late">past due</span><br>` : "";
+    tr.innerHTML = `<td>${esc(ai?.priority || "")}</td><td>${esc(c.plugin_id || ai?.plugin_id)}</td><td>${esc(ai?.name || c.name)}</td>
+      <td>${c.policy_severity ? `<span class="sev ${c.policy_severity}">${c.policy_severity}</span>` : ""}</td>
+      <td>${c.host_count ?? ""}</td><td>${late}${esc(c.policy_deadline || "")}</td>
+      <td><span class="trend ${trend}">${esc(trend)}</span></td>
+      <td>${ai ? `<span class="cat ${ai.category}">${esc(ai.category.replace(/_/g, " "))}</span>` : `<span class="muted">not analyzed</span>`}</td>`;
+    const detail = el("tr", { class: "detail hidden" });
+    const poam = (c.poam_matches || []).map(m => `${esc(m.poam_id)} (${esc(m.sheet)}; ${esc(m.match)})`).join("<br>") || "none found by code";
+    const hostTrend = Object.entries(c.trend?.hosts || {}).filter(([, v]) => v.status !== "persisting").map(([h, v]) => `${esc(h)}: ${esc(v.detail)}`).join("<br>");
+    detail.innerHTML = `<td colspan="8"><div class="detail-grid">
+      <div style="grid-column:1/-1">${ai ? inline(ai.assessment) : ""}</div>
+      ${ai?.remediation_steps?.length ? `<div style="grid-column:1/-1"><strong>Steps</strong><ol>${ai.remediation_steps.map(s => `<li>${inline(s)}</li>`).join("")}</ol></div>` : ""}
+      <div><strong>Owner:</strong> ${esc(ai?.owner || "")}</div>
+      <div><strong>POA&amp;M (analysis):</strong> ${esc(ai?.poam_reference || "")}</div>
+      <div><strong>Hosts:</strong> ${esc(hostsText(c))}</div>
+      <div><strong>First seen:</strong> ${esc(c.first_discovered)} (${esc(c.days_open)} days open; ${esc(c.policy_severity)} deadline ${esc(c.policy_deadline)})</div>
+      <div><strong>CVSS v3:</strong> ${esc(c.cvss_v3 ?? "n/a")} &middot; <strong>Exploit available:</strong> ${c.exploit_available ? "yes" : "no"} &middot; <strong>Check:</strong> ${esc(c.check_type)}</div>
+      <div><strong>POA&amp;M matches (code):</strong><br>${poam}</div>
+      ${(c.false_positive_hints || []).length ? `<div style="grid-column:1/-1"><strong>False-positive hints (code):</strong><ul>${c.false_positive_hints.map(h => `<li>${esc(h)}</li>`).join("")}</ul></div>` : ""}
+      ${hostTrend ? `<div style="grid-column:1/-1"><strong>History:</strong><br>${hostTrend}</div>` : ""}
+    </div></td>`;
+    tr.addEventListener("click", () => detail.classList.toggle("hidden"));
+    return [tr, detail];
+  }
+
+  function renderTimeline() {
+    const h = current.history;
+    if (!h || !h.timeline || h.timeline.length < 2) { $("timeline").innerHTML = `<p class="muted" style="font-size:13px">${esc(h?.note || "Trends appear once more scans of this system are stored.")}</p>`; return; }
+    const rows = h.timeline.map(t => {
+      const c = t.severity_counts || {};
+      return `<tr><td>${esc(t.scan_date)}</td><td>${esc(t.scan_name)}</td><td>${t.credentialed ? "yes" : "<span class='late'>no</span>"}</td><td>${t.hosts_credentialed}/${t.hosts_scanned}</td>
+        <td>${c.Critical ?? 0}</td><td>${c.High ?? 0}</td><td>${c.Medium ?? 0}</td><td>${c.Low ?? 0}</td></tr>`;
+    }).join("");
+    const resolved = (h.resolved_since_last_scan || []).map(r => `${esc(r.name)} (${esc(r.plugin_id)}) on ${r.hosts.length} host(s)`);
+    const blind = (h.not_observable_this_scan || []).map(r => `${esc(r.name)} (${esc(r.plugin_id)}) on ${r.hosts.length} host(s)`);
+    $("timeline").innerHTML = `<h3>Scan history (finding counts by policy severity)</h3>
+      <table><thead><tr><th>Date</th><th>Scan</th><th>Credentialed</th><th>Hosts w/ creds</th><th>Crit</th><th>High</th><th>Med</th><th>Low</th></tr></thead><tbody>${rows}</tbody></table>
+      <h3>Gone since ${esc(h.compared_with?.scan_date || "the last scan")}</h3>${resolved.length ? `<ul>${resolved.map(r => `<li>${r}</li>`).join("")}</ul>` : `<p class="muted">None.</p>`}
+      ${blind.length ? `<h3>Not observable in this scan (cannot count as fixed)</h3><ul>${blind.map(r => `<li>${r}</li>`).join("")}</ul>` : ""}`;
+  }
+
+  // ------------------------------------------------------------------ chat
+  function addMessage(kind, label, text) {
+    logEl.querySelector(".empty")?.remove();
+    const div = el("div", { class: "msg " + kind });
+    div.append(el("div", { class: "label" }, esc(label)));
+    const body = el("div", { class: "body" });
+    if (kind === "claude") body.innerHTML = markdown(text); else body.textContent = text;
+    div.append(body);
+    logEl.append(div);
+    logEl.scrollTop = logEl.scrollHeight;
+    return div;
+  }
+  function renderChat() {
+    logEl.replaceChildren();
+    if (!current.chat.length) logEl.append(el("div", { class: "empty" }, current.analysis ? "Ask a question about this analysis." : "Run the analysis first."));
+    for (const m of current.chat) addMessage(m.role === "user" ? "you" : "claude", m.role === "user" ? "You" : "Claude", m.text);
+  }
+  async function send() {
+    const text = promptEl.value.trim();
+    if (!text || busy || !current) return;
+    addMessage("you", "You", text);
+    promptEl.value = "";
+    setBusy(true);
+    const waiting = addMessage("claude", "Claude", "");
+    waiting.querySelector(".body").innerHTML = `<span class="spinner"></span><span class="muted">Thinking…</span>`;
+    try {
+      const data = await api("/api/chat", { system: current.system, id: current.id, message: text });
+      waiting.remove();
+      addMessage("claude", "Claude", data.reply);
+      current.chat.push({ role: "user", text }, { role: "assistant", text: data.reply });
+    } catch (error) {
+      waiting.remove();
+      addMessage("error", "Error", error.message);
+    }
+    setBusy(false);
+    promptEl.focus();
+  }
+  async function newConversation() {
+    if (busy || !current) return;
+    try { await api("/api/chat/reset", { system: current.system, id: current.id }); current.chat = []; renderChat(); }
+    catch (error) { addMessage("error", "Error", error.message); }
+  }
+
+  // ------------------------------------------------------------------ export
+  function exportMarkdown() {
+    if (!current?.analysis) return;
+    const a = current.analysis, s = current.scan;
+    const parts = [`# Scan analysis: ${s.scan_name} (${current.system}, ${s.scan_date})`, "", a.summary, "", "## Work in this order", ""];
+    a.priority_order.forEach((p, i) => parts.push(`${i + 1}. ${aiFinding(p.plugin_id)?.name || p.plugin_id} (${p.plugin_id}): ${p.reason}`));
+    parts.push("", "## Findings", "");
+    for (const f of a.findings) {
+      const c = codeFact(f.plugin_id);
+      parts.push(`### ${f.priority} · ${f.name} (${f.plugin_id})`, "",
+        `- Category: ${f.category.replace(/_/g, " ")}`, `- Severity: ${c.policy_severity || ""}; hosts: ${hostsText(c)}`,
+        `- Deadline: ${c.policy_deadline || ""}${c.past_deadline ? " (past due)" : ""}; trend: ${c.trend?.status || "n/a"}`,
+        `- Owner: ${f.owner}`, `- POA&M: ${f.poam_reference}`, "", f.assessment, "");
+      f.remediation_steps.forEach((st, i) => parts.push(`${i + 1}. ${st}`));
+      parts.push("");
+    }
+    const section = (title, items) => { parts.push(`## ${title}`, ""); (items.length ? items : ["Nothing to report."]).forEach(t => parts.push(`- ${t}`)); parts.push(""); };
+    parts.push("## POA&M actions", "");
+    (a.poam_actions.length ? a.poam_actions : []).forEach(p => parts.push(`- **${p.action}** ${p.poam_id || "(new)"} for plugin ${p.plugin_id}: ${p.details}`));
+    parts.push("");
+    section("Trends", a.trend_observations);
+    section("Scan quality & coverage", a.scan_quality_notes);
+    section("Scan vs. documents", a.document_discrepancies);
+    section("Other recommendations", a.other_recommendations);
+    if (current.chat.length) {
+      parts.push("## Assistant conversation", "");
+      for (const m of current.chat) parts.push(`### ${m.role === "user" ? "You" : "Claude"}`, "", m.text, "");
+    }
+    const blob = new Blob([parts.join("\n")], { type: "text/markdown" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `${current.system}-${s.scan_date}-analysis.md`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  // ------------------------------------------------------------------ wiring
+  fileEl.addEventListener("change", () => setBusy(busy));
+  historyEl.addEventListener("change", () => setBusy(busy));
+  systemEl.addEventListener("change", () => loadHistory().catch(e => setStatus(e.message, "error")));
+  analyzeBtn.addEventListener("click", analyze);
+  openBtn.addEventListener("click", openStored);
+  reanalyzeBtn.addEventListener("click", reanalyze);
+  exportBtn.addEventListener("click", exportMarkdown);
+  sendBtn.addEventListener("click", send);
+  newChatBtn.addEventListener("click", newConversation);
+  for (const b of $("suggest").querySelectorAll("button")) b.addEventListener("click", () => { if (!promptEl.disabled) { promptEl.value = b.textContent; promptEl.focus(); } });
+  promptEl.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
+  loadSystems();
+</script>
+</body>
+</html>

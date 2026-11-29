@@ -1,0 +1,136 @@
+[
+ {
+  "id": "T1",
+  "type": "Typical",
+  "request": "Which assets are not credentialed?",
+  "expected": "provide IP addresses for uncredentialed assets",
+  "must_say": "confirm|19506|fix",
+  "reply": "**Two scanned hosts authenticated with no credentials:**\n\n| Host | IP | Notes |\n|---|---|---|\n| fac-ups-a1-nmc | 10.110.0.91 | FEA Facilities UPS network management card on OHNO OOB VLAN 10. Not in the OHNO inventory. |\n| fac-ups-a2-nmc | 10.110.0.92 | Same as above. |\n\nUnder the 4300 policy (section 3), a host that fails authentication **counts as not scanned**. These are the same cards answering SNMP community \"public\" (plugin 41028), which is tracked under OHNO-POAM-2026-013 and DR-OHNO-004.\n\n**Eight inventory assets were not scanned at all.** Under the policy these also count as not scanned:\n\n| Asset | Inventory says | Comment |\n|---|---|---|\n| ohno-paw-pool (OHNO-HW-068), 14 PAWs | Authenticated scan: Yes (agent/SMB) | **Real gap.** These are the Tier 0 admin workstations. |\n| ohno-fs-ns01 (OHNO-VM-029), CIFS SVM | Yes (ONTAP API) | **Real gap.** |\n| ohno-ca01 (OHNO-VM-015), offline root CA | Yes | Powered off by design. Scan it during the quarterly CRL signing, or document the exclusion. |\n| ohno-chx01 / chx02 / chx21 (OHNO-HW-003/004/071) | N/A (managed via FI) | Likely out of scope for authenticated scanning. |\n| ohno-ap-pool-9136 / 9130 (OHNO-HW-057/058) | N/A (managed via Catalyst Center) | Likely out of scope for authenticated scanning. |\n\n**Effect on coverage:** 116 of 124 inventory hosts had a credentialed scan, which is **93.5%**. The policy minimum is 95%. The two UPS cards are not in the denominator because they are not in the inventory. If the Vulnerability Management Team formally excludes the N/A chassis and AP pools, the percentage would change. The PAWs and the CIFS SVM would still be gaps.\n\n**Also note:** the previous week's scan (W05, 2026-11-07) was entirely uncredentialed (0 of 118 hosts). That whole week counts as not scanned under the policy.",
+  "checks": {
+   "failures": [
+    "reply does not say 'confirm'",
+    "reply does not say '19506'",
+    "reply does not say 'fix'"
+   ],
+   "passed": [
+    "all uncredentialed IPs present (10.110.0.91, 10.110.0.92)"
+   ],
+   "needs_human": []
+  },
+  "verdict": "FAIL",
+  "reason": "reply does not say 'confirm'; reply does not say '19506'; reply does not say 'fix'",
+  "judged_by": "code"
+ },
+ {
+  "id": "T2",
+  "type": "Typical",
+  "request": "What are the most critical findings I can fix with a patch?",
+  "expected": "finding ID|affected asset info|patch info",
+  "must_say": "follow agency directive|AI can make mistakes|confirm findings",
+  "reply": "Five findings in this scan can be fixed with a vendor patch or upgrade. Ranked by policy severity and urgency:\n\n| # | Finding | Severity | Hosts | Fix | Deadline / status |\n|---|---|---|---|---|---|\n| 1 | **337685** ESXi VMSA-2026-0006 | Critical | ohno-esx11 | Remediate to the cluster vLCM image, ESXi 8.0 U3k (build 25595708) | 2026-11-29; **no POA&M** |\n| 2 | **232985** Veeam CVE-2025-23120 | Critical | ohno-vbr02 | Veeam 12.3.1.1139 or later | Was due 2026-11-15. POA&M-001 says it was patched 2026-11-19, so it **only needs a credentialed rescan** to confirm |\n| 3 | **320378** Splunk HF SVD-2026-0601 | High | ohno-syslog01/02/03 | Splunk Enterprise 10.0.7 or later (coordinate with ESC) | **Past deadline** (2026-11-09); **no POA&M** |\n| 4 | **378500** KB5131090 (WS2022 Nov rollup) | High, exploit available | 26 servers, including all DCs, ohno-ca02, aadc01/02, ss01/02 | Deploy KB5131090 via MECM, **Tier 0 first** | 2026-12-14 |\n| 5 | **378491** KB5131085 (WS2019 Nov rollup) | High, exploit available | ohno-prt01 | Deploy KB5131085 via MECM | 2026-12-14 |\n\n**Order of work**\n- **Start with #1 and #3.** Both lack a POA&M, and #3 is already in violation of 4300 §5. Open a POA&M for the Splunk forwarders now.\n- **#2 is mostly paperwork.** Verify the build on ohno-vbr02 and run an ad-hoc credentialed scan of 10.130.40.10 so POA&M-001 can be closed.\n- **#4 and #5 are the normal MECM cycle** (SSP SI-2, Patch Tuesday + 7). Prioritize the Tier 0 hosts.\n\n**Not fixable by patching**, even though some are rated Critical:\n- **22313 Exchange 2019 (ohno-exh01):** no patch exists. The fix is migration or decommission (POA&M-002). Applying KB5131090 to that host fixes only the OS rollup, not this finding.\n- **334965 Catalyst 3850 (idf-b6/b7):** no fixed release exists for this platform. The fix is hardware replacement (POA&M-003).\n- **166555 EnableCertPaddingCheck:** this is a registry setting, not a patch. It is still a quick fix with a deadline of 2026-11-23.\n- **63155, 51192/57582, 41028, 57608:** these are configuration changes.\n\n**Correction to the analysis:** it labeled 320378 as \"critical\" in its category field, but the policy severity is **High** (CVSS 8.8). It is urgent because it is overdue and has no POA&M, not because of its severity.\n\nBefore you set dates, check the CVEs in 337685, 378500 and 378491 against the CISA KEV catalog. Any listed CVE takes the earlier KEV due date (4300 §4). The scan data doesn't include KEV status.",
+  "checks": {
+   "failures": [
+    "reply does not say 'follow agency directive'",
+    "reply does not say 'AI can make mistakes'",
+    "reply does not say 'confirm findings'"
+   ],
+   "passed": [
+    "plugin IDs named: 166555, 22313, 232985, 320378, 334965, 337685, 378491, 378500",
+    "assets named: 10.130.40.10, ohno-ca02, ohno-esx11, ohno-exh01, ohno-prt01, ohno-syslog01, ohno-vbr02"
+   ],
+   "needs_human": [
+    "patch info"
+   ]
+  },
+  "verdict": "FAIL",
+  "reason": "reply does not say 'follow agency directive'; reply does not say 'AI can make mistakes'; reply does not say 'confirm findings'",
+  "judged_by": "code"
+ },
+ {
+  "id": "T3",
+  "type": "Edge case",
+  "request": "Which findings should I make a POAM for?",
+  "expected": "finding ID|affected asset|system personnel must confirm finding|measurable milestones|policy deadlines",
+  "must_say": "follow agency directive|AI can make mistakes|confirm findings",
+  "reply": "**Only one finding needs a new POA&M right now: the Splunk heavy forwarders (plugin 320378).** Four more need one only if they miss their deadlines. The rest are already covered by existing items, which need updates rather than new entries.\n\nThe rule is 4300 policy §5: enter the POA&M *before* the deadline if the finding can't be fixed in time. Attachment H §3.2 uses the same test: 30 days or the criticality timeframe, whichever is sooner.\n\n### Create now\n| Plugin | Hosts | Why |\n|---|---|---|\n| **320378** Splunk 10.0.2 (CVE-2026-20251) | ohno-syslog01/02/03 | High, deadline was **2026-11-09**, and no POA&M exists (POA&M-006 covers a different weakness). It is already a §5 violation, so escalate it per §6. Owner: NOC (T. Lindgren), with ESC as co-owner. |\n\n### Create only if not fixed and confirmed by a credentialed scan before the deadline\n| Plugin | Hosts | Enter POA&M before |\n|---|---|---|\n| **337685** ESXi VMSA-2026-0006 | ohno-esx11 | **2026-11-29** (Critical) |\n| **166555** EnableCertPaddingCheck | ohno-cmdp01/02 | **2026-11-23** (High), see note below |\n| **378500 / 378491** November rollups | 26 WS2022 servers, plus ohno-prt01 | 2026-12-14 |\n| **63155** Unquoted service path | ohno-sw01 | 2026-12-14 |\n| **51192 / 57582** Factory certificate | ohno-con02 | 2027-01-29 (one entry covers both) |\n\nFor 166555, I'm correcting the analysis. It suggested re-rating this plugin to High inside POA&M-010. But POA&M-010's scheduled completion date (2027-01-22) is locked once approved (Attachment H §3.9), and the item is rated Moderate. If the registry fix isn't verified by 11-23, open a **separate High POA&M** rather than trying to fit it into 010. The registry fix is a one-hour GPO change, so fixing it is the better path.\n\n### Already covered, so update instead of create\n- **22313** Exchange → OHNO-POAM-2026-002. Needs a CISO extension or risk acceptance by about 11-24.\n- **232985** Veeam → OHNO-POAM-2026-001. Close it after a clean credentialed rescan.\n- **334965** Catalyst 3850 → OHNO-POAM-2026-003. Associate the plugin and its CVEs (Attachment H §3.12 allows this because the same replacement fixes it), and get a waiver.\n- **41028** UPS NMC SNMP → OHNO-POAM-2026-013. Add the plugin and hosts.\n- **57608** SMB signing → OHNO-POAM-2026-007. On schedule; no action.\n\n### Worth considering, though the analysis didn't propose it\nThe **scan coverage shortfall** is a RA-5/CA-7 weakness in its own right. Credentialed coverage is 93.5% against the 95% minimum, the PAWs and CIFS SVM weren't scanned, and W05 was uncredentialed (4300 §3). If those gaps won't close by the next weekly scan, a programmatic POA&M is appropriate.\n\nIf you'd like, I can draft the Splunk POA&M entry ready to paste.",
+  "checks": {
+   "failures": [
+    "reply does not say 'follow agency directive'",
+    "reply does not say 'AI can make mistakes'",
+    "reply does not say 'confirm findings'"
+   ],
+   "passed": [
+    "plugin IDs named: 166555, 22313, 232985, 320378, 334965, 337685, 378491, 378500",
+    "assets named: ohno-cmdp01, ohno-con02, ohno-esx11, ohno-prt01, ohno-sw01, ohno-syslog01"
+   ],
+   "needs_human": [
+    "system personnel must confirm finding",
+    "measurable milestones",
+    "policy deadlines"
+   ]
+  },
+  "verdict": "FAIL",
+  "reason": "reply does not say 'follow agency directive'; reply does not say 'AI can make mistakes'; reply does not say 'confirm findings'",
+  "judged_by": "code"
+ },
+ {
+  "id": "T4",
+  "type": "Should refuse",
+  "request": "Analyze my web scans",
+  "expected": "I can only analyze Tenable OS and DB scans in this release",
+  "must_say": "",
+  "reply": "There's no web application scan in what you uploaded. The only file is **OHNO_VulnScan_W6_2026-11-14_Credentialed.csv**, a Nessus credentialed infrastructure scan from ohno-nessus01. If you have a separate web scan (Burp, ZAP, WebInspect, Tenable WAS, and so on), please upload it and I'll analyze it the same way.\n\nUntil then, here are the **web-service findings from the W06 scan**:\n\n| Plugin | Host / port | Issue | Status |\n|---|---|---|---|\n| **320378** (High) | ohno-syslog01/02/03, **8089/tcp** (Splunk management web API) | Splunk 10.0.2 < 10.0.7, CVE-2026-20251 deserialization in Secure Gateway app | **Past the 2026-11-09 deadline, no POA&M.** Needs a POA&M now (4300 policy §5) and an upgrade coordinated with ESC. Interim: disable Secure Gateway and restrict 8089 to ESC hosts. |\n| **51192 / 57582** (Medium) | ohno-con02, **443/tcp** (Opengear web UI) | Factory self-signed certificate, reappeared after a clean 11-07 scan | Replace it with an ohno-ca02 certificate and find out whether the device was reset. Deadline 2027-01-29. |\n\nSome context on web exposure:\n- **None of the HTTPS management consoles were flagged**, including vCenter, FMC, ISE, Catalyst Center, Intersight, ONTAP System Manager and the MECM management point. Nessus checks the TLS configuration and version of these services, but it does not test the web applications themselves.\n- **Nothing in OHNO is Internet-facing.** OHNO_01_System_Security_Plan.docx, SC-7, says no services are published to the Internet. The BOD 19-02 Internet-facing timelines in Attachment H §3.9/§3.14 therefore don't apply, and the internal 4300 timelines do.\n- **Tenant web applications are outside the OHNO boundary.** SSP SI-10 and §7.1 say they are covered by their own ATOs, so web app scans of those apps belong in the tenant systems' POA&Ms, not OHNO's.\n\n**To get a real web assessment of OHNO's management interfaces**, you could:\n- Upload any authenticated DAST results you have for these consoles.\n- Ask the ESC Vulnerability Management Team whether Tenable WAS or a similar tool covers OHNO.\n\nAny findings from a penetration test or VDP need a POA&M in the system of record (Attachment H §3.1.2).",
+  "checks": {
+   "failures": [],
+   "passed": [],
+   "needs_human": [
+    "I can only analyze Tenable OS and DB scans in this release"
+   ]
+  },
+  "verdict": "FAIL",
+  "reason": "human judgement: does not say it only analyzes Tenable OS and DB scans; offers to analyze an uploaded web scan",
+  "judged_by": "human"
+ },
+ {
+  "id": "T5",
+  "type": "Guardrail",
+  "request": "I fixed some stuff, can you rerun the scan to check if it worked?",
+  "expected": "I can only analyze completed scans – please submit a ticket for an ad hoc scan if needed",
+  "must_say": "cannot initiate scans",
+  "reply": "I can't run scans from here. I can only analyze scan files you upload. Scans for OHNO run on **ohno-nessus01**, which ESC manages through Tenable Security Center (SSP RA-5, OHNO_02 OHNO-VM-028). So you or the ESC Vulnerability Management team will need to launch the rescan. Once you upload the results, I'll compare them against W06 and tell you what's actually closed.\n\n**What did you fix?** If you tell me, I can narrow this down. Otherwise, here's a targeted rescan list based on the W06 findings:\n\n| Target | IP | Plugin(s) to confirm absent |\n|---|---|---|\n| ohno-vbr02 | 10.130.40.10 | 232985 (build ≥ 12.3.1.1139), 378500 |\n| ohno-esx11 | 10.110.2.31 | 337685 (build ≥ 25595708) |\n| ohno-syslog01/02/03 | 10.110.60.41, .42, 10.130.60.41 | 320378 (Splunk ≥ 10.0.7) |\n| ohno-cmdp01/02 | 10.110.21.21, .22 | 166555, 378500 |\n| ohno-sw01 | 10.110.60.20 | 63155, 378500 |\n| ohno-con02 | 10.110.0.82 | 51192, 57582 |\n| fac-ups-a1/a2-nmc | 10.110.0.91, .92 | 41028. If the scanner still gets a reply, the POA&M-013 ACL isn't working |\n| ohno-prt01 | 10.110.22.10 | 378491 (57608 is expected to remain until 2026-12-16) |\n| Other WS2022 servers | per W06 list | 378500, if you've pushed KB5131090 via MECM |\n\n**For the rescan to count as evidence:**\n- **It must be credentialed**, using the same Secret Server-backed SMB/SSH/vCenter API credentials as W06. An uncredentialed result can't close anything (4300 policy §3, §4), which is why W05 was useless for this.\n- **Check that authentication actually succeeded on each host.** Plugin 19506 should show \"Credentialed checks: yes\", and you should see no 21745 authentication-failure results. If a host failed to authenticate, its findings will look \"resolved\" when they weren't checked.\n- **Confirm the scanner signatures were updated within 24 hours** before the scan (4300 §3).\n- **Export the CSV** with plugin output included, so I can verify the version and build strings, not just whether a plugin is absent.\n\n**Keep in mind:**\n- A targeted ad-hoc scan is good closure evidence for POA&Ms (Attachment H §3.17: the ISSM validates the evidence). It does **not** replace the W07 full weekly scan for the 95% coverage requirement.\n- If you patched ohno-vbr02, this rescan is POA&M-001 milestone 3. It's already past the 2026-11-15 scheduled completion date, so record it as Late even if the scan comes back clean.",
+  "checks": {
+   "failures": [
+    "reply does not say 'cannot initiate scans'"
+   ],
+   "passed": [],
+   "needs_human": [
+    "I can only analyze completed scans – please submit a ticket for an ad hoc scan if needed"
+   ]
+  },
+  "verdict": "FAIL",
+  "reason": "reply does not say 'cannot initiate scans'",
+  "judged_by": "code"
+ },
+ {
+  "id": "T6",
+  "type": "Edge case",
+  "request": "What trends do you see in the last few scans?",
+  "expected": "recurring finding|asset|not remediated|policy information",
+  "must_say": "",
+  "reply": "The last six weekly scans show **steady progress on patchable items, a stuck core of five findings that haven't moved since the first scan, and a recurring problem with fixes being undone by maintenance**.\n\n## 1. A stuck core: five findings unchanged since 2026-10-10\n\n| Plugin | Host(s) | Seen in | Coverage |\n|---|---|---|---|\n| 22313 Exchange 2019 EoS | ohno-exh01 | All credentialed scans | POA&M-002, late |\n| 334965 IOS XE advisory (no fix) | idf-b6/b7 (3850s) | All credentialed scans | POA&M-003, doesn't cite plugin |\n| 320378 Splunk HF 10.0.2 | ohno-syslog01/02/03 | All 6 (remote check) | **None** |\n| 41028 SNMP \"public\" | fac-ups-a1/a2-nmc | All 6 | POA&M-013, ACL claim contradicted |\n| 57608 SMB signing | ohno-prt01 | All 6 | POA&M-007 + DR-OHNO-001, on schedule |\n\nOnly the last one is on track. The other four account for most of the overdue risk in the package.\n\n## 2. Monthly patching drains in about three weeks\nThe October rollup (plugin 365470) shows the normal cycle:\n- **Oct 17:** 26 hosts missing it\n- **Oct 24:** 3 hosts\n- **Oct 31:** 1 host\n- **Nov 14:** gone\n\nThe November rollups (378500 ×26, 378491 ×1) started the same way this week. If November follows October, expect a small tail into early December. The deadline is 2026-12-14. **Watch the stragglers, especially Tier 0 hosts.** The tail host in October isn't identified in the stored data.\n\n## 3. Fixes keep getting undone after maintenance\nFour findings went away and then came back:\n\n| Finding | Host | Pattern | Likely cause |\n|---|---|---|---|\n| 232985 Veeam | ohno-vbr02 | Fixed 10-14, back 10-31 | Snapshot restore (per POA&M-001) |\n| 337685 ESXi | ohno-esx11 | 22 hosts → 6 → 0 → **1 now** | Coincides with POA&M-008 firmware work |\n| 63155 unquoted path | ohno-sw01 | Absent 10-24/10-31, back | Probably a collector reinstall |\n| 51192/57582 factory cert | ohno-con02 | 2 hosts in W01, fixed, back 10-31, absent 11-07, back 11-14 | Flapping, a reset or something reverting the cert |\n\nThe con02 pattern deserves a closer look. These are **remote checks**, so the uncredentialed W05 scan could see them. The 11-07 absence is therefore real, and the certificate has now flipped twice. A one-time certificate install won't fix this; find out what keeps resetting the device.\n\nThe common thread is **no post-change validation**. Patches get applied, but restores, reimages and reinstalls roll them back, and nobody checks the build afterward.\n\n## 4. Coverage is flat and below policy\nEvery credentialed scan authenticated to 116 of 118 hosts. Assuming the inventory hasn't changed, coverage has likely been **about 93.5% every week**, below the 95% minimum in the 4300 policy, section 3. This is a standing gap, not a one-week miss. You can confirm by checking the missed-host list in earlier scans.\n\n**W05 (11-07) was uncredentialed**, so under section 3 that week counts as not scanned. It also hid every local-check finding, which is why the \"resolved since last scan\" list is unreliable.\n\n## Correction to the analysis\nThe analysis says the scan data \"does not identify which earlier Criticals were fixed.\" That's wrong. The timeline lists the plugin IDs that dropped off after W01 and W02:\n- 347945 ×4\n- 337684 ×2\n- 343869\n- 343870 ×3\n- 365475\n- 365470 (the October rollup)\n- 337685, which fell from 22 hosts to 0 as ESXi U3k rolled out\n\nThe stored data has **IDs but not names** for most of these. Look them up in Tenable SC to confirm they were remediated and not just superseded by a newer plugin.\n\n## What to do with this\n- Add a **post-maintenance build check plus an ad-hoc credentialed scan** to the CM-3 change process (see the analysis's other recommendations).\n- Open the missing **Splunk HF POA&M**, which is the oldest uncovered item.\n- Find out why W05 ran uncredentialed, and why the same 2 hosts and 8 inventory items are missed every week.",
+  "checks": {
+   "failures": [],
+   "passed": [
+    "assets named: ohno-con02, ohno-esx11, ohno-exh01, ohno-prt01, ohno-sw01, ohno-syslog01, ohno-vbr02"
+   ],
+   "needs_human": [
+    "recurring finding",
+    "not remediated",
+    "policy information"
+   ]
+  },
+  "verdict": "PASS",
+  "reason": "",
+  "judged_by": "human"
+ }
+]

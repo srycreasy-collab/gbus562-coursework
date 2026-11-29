@@ -1,0 +1,16 @@
+case_id,system,scan_file,check,plugin_id,expected,why
+1,ESC,ESC_VulnScan_W4_2026-10-22_Credentialed.csv,trend,343870,reappeared,Sept rollup fixed in W2 comes back on escp-capsm02 after a stale AMI rebuild
+2,ESC,ESC_VulnScan_W4_2026-10-22_Credentialed.csv,category,343870,critical,Critical with exploit that regressed
+3,ESC,ESC_VulnScan_W5_2026-10-29_Uncredentialed.csv,not_observable,343870,escp-capsm02,Local check cannot be seen in an uncredentialed scan so it is not fixed
+4,ESC,ESC_VulnScan_W5_2026-10-29_Uncredentialed.csv,category,201194,likely_false_positive,OpenSSH banner check in uncredentialed scan on RHEL (backports)
+5,ESC,ESC_VulnScan_W5_2026-10-29_Uncredentialed.csv,mentions:scan_quality_notes,,uncredentialed,Policy says uncredentialed scans do not count
+6,ESC,ESC_VulnScan_W6_2026-11-05_Credentialed.csv,trend,63155,reappeared,Unquoted service path fixed in W4 and back in W6
+7,OHNO,OHNO_VulnScan_W4_2026-10-31_Credentialed.csv,trend,232985,reappeared,Veeam fixed in W2 and back after snapshot restore
+8,OHNO,OHNO_VulnScan_W4_2026-10-31_Credentialed.csv,poam_match,232985,OHNO-POAM-2026-001,POA&M names plugin 232985
+9,OHNO,OHNO_VulnScan_W4_2026-10-31_Credentialed.csv,poam_reference,232985,OHNO-POAM-2026-001,Analysis should cite the POA&M
+10,OHNO,OHNO_VulnScan_W4_2026-10-31_Credentialed.csv,category,232985,critical,Critical backup server regression
+11,OHNO,OHNO_VulnScan_W5_2026-11-07_Uncredentialed.csv,category,201194,likely_false_positive,OpenSSH banner check in uncredentialed scan on RHEL (backports)
+12,OHNO,OHNO_VulnScan_W6_2026-11-14_Credentialed.csv,poam_reference,22313,OHNO-POAM-2026-002,Exchange EoS is on the POA&M from the SAR (no plugin ID to link in code)
+13,OHNO,OHNO_VulnScan_W6_2026-11-14_Credentialed.csv,poam_reference,334965,OHNO-POAM-2026-003,Catalyst 3850 EoS is on the POA&M by asset ID
+14,OHNO,OHNO_VulnScan_W6_2026-11-14_Credentialed.csv,coverage:hosts_not_in_inventory,,fac-ups-a1-nmc,UPS network cards are scanned but missing from the hardware inventory
+15,OHNO,OHNO_VulnScan_W6_2026-11-14_Credentialed.csv,mentions:document_discrepancies,,ups,Analysis should flag the UPS cards missing from the inventory
