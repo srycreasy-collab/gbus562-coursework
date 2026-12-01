@@ -6,7 +6,7 @@ requests read the documents from the cache instead of paying for them again.
 
 The analysis asks for structured JSON output, and that format is part of the cached
 prefix. The analysis and the chat therefore keep separate cache entries: each is written
-once per system per hour of use (about $1.30), and every later analysis or chat turn for
+once per system per hour of use (about $0.65 on Sonnet 5.5), and every later analysis or chat turn for
 that system reads it (a few cents).
 
 The API key is read from api-key.txt in the folder above the repository. It is only
@@ -26,7 +26,7 @@ CAPSTONE_DIR = Path(__file__).resolve().parent
 KEY_PATH = CAPSTONE_DIR.parents[1] / "api-key.txt"
 PROMPTS_DIR = CAPSTONE_DIR / "prompts"
 
-MODEL = "claude-opus-5-5"
+MODEL = "claude-sonnet-5-5"
 ANALYSIS_EFFORT = "high"   # thorough cross-referencing; an analysis takes a few minutes
 CHAT_EFFORT = "medium"     # quicker answers (effort does not affect the cached documents)
 CACHE = {"type": "ephemeral", "ttl": "1h"}
@@ -61,11 +61,14 @@ ANALYSIS_SCHEMA = {
                     "priority": {"type": "string", "enum": PRIORITIES},
                     "assessment": {"type": "string"},
                     "remediation_steps": {"type": "array", "items": {"type": "string"}},
+                    "mitigating_controls": {"type": "string"},
+                    "control_gaps": {"type": "string"},
                     "owner": {"type": "string"},
                     "poam_reference": {"type": "string"},
                 },
                 "required": ["plugin_id", "name", "category", "priority", "assessment",
-                             "remediation_steps", "owner", "poam_reference"],
+                             "remediation_steps", "mitigating_controls", "control_gaps",
+                             "owner", "poam_reference"],
                 "additionalProperties": False,
             },
         },

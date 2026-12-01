@@ -1,0 +1,383 @@
+{
+ "model": "claude-sonnet-5-5",
+ "scan": {
+  "scan_name": "OHNO-Weekly-Credentialed-W06",
+  "scan_date": "2026-11-14"
+ },
+ "analysis": {
+  "summary": "The credentialed W06 scan (2026-11-14) shows 4 Critical, 5 High and 4 Medium findings by policy severity, with credentialed coverage at 93.5% against the 95% requirement. The four Criticals are Exchange 2019 past end of support, the unfixable Catalyst 3850 advisory, Veeam at APS-2 (patched 2026-11-19 per the POA&M, no confirming rescan in the data) and a regressed ESXi host (esx11 on 8.0 U3e). The Exchange and 3850 POA&Ms run past the Critical maximum duration of 30 days past deadline, and the Splunk heavy forwarders are past their 30-day deadline with no POA&M. New since the last scan are the November Windows rollups on 27 hosts (ohno-prt01 and 26 Server 2022 hosts, inside the Patch Tuesday+7 window) and an unquoted service path on ohno-sw01. The prior scan (W05, 2026-11-07) was uncredentialed and does not count, so the apparent 'resolved' items are artifacts.",
+  "priority_order": [
+   {
+    "plugin_id": "22313",
+    "reason": "CVSS 10.0, 20 days past deadline, POA&M delayed, decommission date breaches the 30-day Critical maximum duration."
+   },
+   {
+    "plugin_id": "337685",
+    "reason": "Hypervisor escape on a host in the tenant cluster; regressed after being clean; inventory says patched but scan says U3e; no POA&M."
+   },
+   {
+    "plugin_id": "232985",
+    "reason": "Reappeared after snapshot restore; confirm the 2026-11-19 patch with a credentialed rescan and close or escalate."
+   },
+   {
+    "plugin_id": "334965",
+    "reason": "No vendor fix exists; POA&M end date is about 124 days past deadline and needs CISO extension or risk acceptance; consider pulling replacement forward."
+   },
+   {
+    "plugin_id": "320378",
+    "reason": "35 days open, 5 days past the 30-day deadline, no POA&M for this weakness; ESC coordination needed."
+   },
+   {
+    "plugin_id": "166555",
+    "reason": "High with exploit available, deadline 2026-11-23; POA&M rates it Moderate and the 2026-11-12 GPO move did not fix it."
+   },
+   {
+    "plugin_id": "378500",
+    "reason": "26 Server 2022 hosts incl. DCs, CA, Entra Connect and Secret Server missing the November rollup; exploit available; deadline 2026-12-14."
+   },
+   {
+    "plugin_id": "378491",
+    "reason": "Print server missing the November rollup, exploit available; also unsigned SMB; deadline 2026-12-14."
+   },
+   {
+    "plugin_id": "63155",
+    "reason": "Local privilege escalation on the NOC monitoring server that flapped; deadline 2026-12-14; collector software is not in the software inventory."
+   },
+   {
+    "plugin_id": "41028",
+    "reason": "Default 'public' SNMP community on UPS NMCs; the documented ACL compensating control appears not to work against the scanner; AO deviation still pending."
+   },
+   {
+    "plugin_id": "57582",
+    "reason": "Factory self-signed certificate on ohno-con02; same fix as 51192; deadline 2027-01-29."
+   },
+   {
+    "plugin_id": "51192",
+    "reason": "Untrusted certificate chain on ohno-con02; fixed together with 57582."
+   },
+   {
+    "plugin_id": "57608",
+    "reason": "Covered by POAM-007 and DR-OHNO-001, on schedule; track milestones only."
+   }
+  ],
+  "findings": [
+   {
+    "plugin_id": "22313",
+    "name": "Microsoft Exchange Server Unsupported Version Detection",
+    "category": "critical",
+    "priority": "P1",
+    "assessment": "ohno-exh01 (OHNO-VM-008, Identity Team) runs Exchange 2019 CU15, which left extended support on 2025-10-14 (OHNO_03_Software_Inventory.xlsx, OHNO-SW-007). The credentialed scan confirms it; it has persisted since 2026-10-10, 35 days open and 20 days past the 15-day deadline of 2026-10-25. OHNO_04_POAM.xlsx OHNO-POAM-2026-002 is the same weakness (code marked it weak only because it names no plugin) but is Delayed past its 2026-11-01 date and rates it High although CVSS 10.0 is Critical under policy. Its decommission milestone (2026-12-18) is 54 days past the deadline, beyond the 30-day Critical maximum (2026-11-24). The 2026-11-07 'resolved' uncredentialed plugin 108802 is not a fix.",
+    "remediation_steps": [
+     "Update OHNO-POAM-2026-002 to Critical and document compensating controls. Submit a CISO-approved extension or risk acceptance covering 2026-11-24 to the new completion date (4300 policy section 5; Attachment H 3.20/3.21). Report the Late status to the FISMA scorecard team.",
+     "Pull the work forward: the management-tools-only pilot was due 2026-11-20, so verify its result, then resolve the hybrid writeback dependency that moved milestone 3 and decommission ohno-exh01 as early as possible.",
+     "Until then, deploy KB5131090 via MECM (see plugin 378500) and confirm in the FMC policy and VLAN ACLs that only PAW-VLAN admin access and required hybrid flows reach 10.110.20.35.",
+     "After decommission, remove it from MECM, AD, DNS and Entra Connect hybrid config and update OHNO_02 inventory and OHNO_03 SW-007. Close POAM-002 only after a credentialed Tenable scan no longer reports plugin 22313."
+    ],
+    "mitigating_controls": "POAM-002 comments say access is restricted to the PAW VLAN; with RDP 3389 from PAWs only (SSP section 7.6) and FTD zone policy/VRF segmentation (AC-4, SSP section 7.4) this narrows who can reach the server but does not stop exploitation from a compromised admin path. CrowdStrike Falcon (SI-3, ESC) can detect or block post-exploitation, not the unpatched code. CM-7(5) AppLocker publisher rules make running arbitrary code harder. ESC Splunk monitoring (SI-4) only detects. The server holds no mailboxes (SSP section 6.2, OHNO-VM-008), which limits data exposure.",
+    "control_gaps": "SA-22 is only Partially Implemented. The PAW-only restriction is recorded only in a POA&M comment, not in the SSP, baseline or an approved deviation. POAM-002 cites a hybrid writeback dependency, which suggests the server has a trust relationship with AD/Entra (inference), so compromise would give an identity-plane foothold. The server is also missing the November rollup. Compensating controls do not change the policy deadline.",
+    "owner": "Identity Team (P. Ilunga)",
+    "poam_reference": "OHNO-POAM-2026-002"
+   },
+   {
+    "plugin_id": "232985",
+    "name": "Veeam Backup and Replication 12.x < 12.3.1.1139 Authenticated RCE (CVE-2025-23120)",
+    "category": "critical",
+    "priority": "P1",
+    "assessment": "ohno-vbr02 (OHNO-VM-034, APS-2 backup-copy server, Backup Team) reports 12.3.0.310 against the fixed 12.3.1.1139. It was clean in W02 and W03 and reappeared on 2026-10-31 after a pre-patch snapshot restore (OHNO_04_POAM.xlsx, OHNO-POAM-2026-001, strong plugin match). The scan ran one day before the 2026-11-15 deadline. The POA&M records the patch applied 2026-11-19 and a rescan milestone of 2026-11-21, but no credentialed confirmation is in the data. The plugin says the flaw affects domain-joined servers and this host is a workgroup, which lowers exploitability but not the deadline.",
+    "remediation_steps": [
+     "Run an ad hoc credentialed Tenable scan of 10.130.40.10 now instead of waiting for W07. If plugin 232985 is gone, close POAM-001 with the scan as evidence (4300 policy section 4); if not, treat it as overdue and escalate.",
+     "Validate backup copy jobs and SureBackup after the patch, and confirm the version matches OHNO-SW-026 (12.3.1.x).",
+     "Add a post-restore check to the DR maintenance SOP: patch level, baseline and Security & Compliance Analyzer before the VM returns to service, with CCB sign-off for any snapshot restore.",
+     "Update OHNO_02 OHNO-VM-034, which still lists 12.3.0 'unpatched build', and apply KB5131090 (plugin 378500) to this host."
+    ],
+    "mitigating_controls": "Workgroup deployment (scan output; POAM-001 adjusted rating High) removes the domain-user path the CVE needs. BACKUP VLAN isolation (SSP section 7.4) limits who can reach Veeam services. Veeam four-eyes deletion (AC-5) and 30-day immutable hardened repositories (CP-9) limit the impact on stored backups. Falcon (SI-3) can detect post-exploitation. The Veeam Security & Compliance Analyzer baseline (OHNO-VM-034) only detects drift.",
+    "control_gaps": "The baseline checks did not prevent the snapshot-restore regression, and CM-2 is Partially Implemented. Compensating controls do not extend the policy deadline. The host is also missing the November rollup. The 4-day W01-to-W02 fix followed by the regression shows the fix was not made durable.",
+    "owner": "Backup Team (L. Okonkwo)",
+    "poam_reference": "OHNO-POAM-2026-001"
+   },
+   {
+    "plugin_id": "334965",
+    "name": "Cisco IOS XE Software Security Hardening Release: August 2026",
+    "category": "critical",
+    "priority": "P1",
+    "assessment": "ohno-acc-idf-b6 and ohno-acc-idf-b7 (OHNO-HW-051/052, 4 WS-C3850-48P switches, Network Team) run IOS XE 16.12.12 past Last Date of Support 2025-10-31; no fixed release exists. The findings persist since 2026-10-10, 20 days past the 2026-10-25 deadline. OHNO-POAM-2026-003 covers the underlying end-of-support condition and OHNO-POAM-2026-005 covers shared local admin accounts on the same switches, but neither cites this plugin or CVE-2026-20267 to -20273. POAM-003 rates the item High/adjusted Moderate against a Critical CVSS 9.8, and its 2026-02-26 completion (2027-02-26) is about 124 days past the deadline, far beyond the 30-day Critical maximum.",
+    "remediation_steps": [
+     "Update POAM-003 with plugin 334965 and the seven CVEs, re-rate Critical, and obtain a CISO-approved extension or risk acceptance. DR-OHNO-003 only covers the FIPS setting, not these vulnerabilities.",
+     "Expedite replacement: funding was approved 2026-10-28, so ask procurement to pull hardware delivery earlier than 2027-01-15, or use spare C9300 stacks for IDF-B6/B7.",
+     "Meanwhile verify the interim controls. Management IPs 10.120.254.13/.14 are HQ campus addresses, not the OOB-MGMT VLAN, so confirm with show access-lists that SSH/SNMP is limited to PAWs, the Nessus scanner and SolarWinds. HTTP/HTTPS server must be disabled.",
+     "Finish POAM-005 for these devices (TACACS+ or vaulted break-glass).",
+     "After cutover, decommission the stacks in Catalyst Center, SolarWinds NCM and inventory, and confirm plugin 334965 is gone in a credentialed scan."
+    ],
+    "mitigating_controls": "POAM-003 comments and DR-OHNO-003 describe management-plane restriction, disabled HTTP/HTTPS server (CM-7) and 802.1X plus ISE ACLs (AC-4): these reduce reachability of the management plane. Distribution-layer traffic inspection is claimed in POAM-003. Local credentials were vaulted and rotated 2026-10-20 (POAM-005), which makes credential misuse harder. Monitoring via SolarWinds NCM and syslog (SI-4) only detects.",
+    "control_gaps": "The scan's credentialed SSH access to 10.120.254.x from the SEC-TOOLS VLAN, plus the HQ-range management IPs, contradicts a pure OOB-only management claim (SSP section 7.4 puts OOB at 10.110.0.0/24). Per POAM-005 these switches still use shared local admin accounts with no MFA (IA-2(1), AC-6(5) Partially Implemented). The platform is not FIPS-validated (DR-OHNO-003). There is no vendor fix, and the approved deviation does not cover the vulnerabilities.",
+    "owner": "Network Team (K. Morrow per POAM-003; R. Saavedra per POAM-005)",
+    "poam_reference": "OHNO-POAM-2026-003, OHNO-POAM-2026-005"
+   },
+   {
+    "plugin_id": "337685",
+    "name": "VMware ESX 8.0 / 9.0 / 9.1 Out-of-Bounds Write (VMSA-2026-0006)",
+    "category": "critical",
+    "priority": "P1",
+    "assessment": "The credentialed scan reports ohno-esx11 (OHNO-HW-015, OHNO-PROD-CL01, Compute Team) on ESXi 8.0 U3e build 24674464 against the fixed 8.0 U3k build 25595708. OHNO_02_Hardware_Inventory.xlsx claims U3k for every host, and the host was clean in W02 and W03 before this reappearance. The host runs core services and tenant workloads (SSP section 7.3), and an attacker with admin in a guest VM could get code execution as the VMX process. OHNO-POAM-2026-008 matches only on asset and is a firmware-baseline item, not this weakness, so no POA&M covers it.",
+    "remediation_steps": [
+     "Confirm the build with esxcli system version get on ohno-esx11 or the vCenter host summary (ohno-vc01), since the scan and inventory disagree.",
+     "If U3e is confirmed, remediate through the vLCM cluster image for OHNO-PROD-CL01 with DRS evacuation. Combine with the rolling UCS firmware upgrade for esx11 in POAM-008 to avoid a second reboot.",
+     "Find why it drifted: check vLCM cluster image compliance, Intersight/vCenter task history and CCB records for a rebuild, re-add or older image.",
+     "Verify esx01-16 and esx21-26 are all on build 25595708 and update OHNO_02.",
+     "Rescan with credentials to confirm plugin 337685 is gone. If it cannot be done by 2026-11-29, enter a POA&M before then."
+    ],
+    "mitigating_controls": "Tenant application owners only have vCenter folder console and power access (SSP section 6.3), so ordinary tenant users cannot reach guest admin on the VM. Per-tenant EPG/ACL segmentation (SSP section 7.4) limits lateral movement from a compromised tenant VM, not the host escape itself. Host access only from INFRA-MGMT VLAN and DCUI restrictions (DR-OHNO-002) protect the management plane. The ESXi STIG baseline OHNO-BL-ESXI8-v1 (score 0.988) is a hardening check and does not block this flaw.",
+    "control_gaps": "The attacker described needs only admin inside a guest; tenant VMs sit outside the OHNO boundary under their own ATOs, so OHNO does not control guest admin accounts. No EDR runs on ESXi. The inventory and baseline describe the host as patched, which the scan contradicts. A regression after earlier remediation means the vLCM image control (SI-2) is not holding for this host.",
+    "owner": "Compute Team (D. Petrossian per POAM-008)",
+    "poam_reference": "none"
+   },
+   {
+    "plugin_id": "166555",
+    "name": "WinVerifyTrust Signature Validation CVE-2013-3900 Mitigation (EnableCertPaddingCheck)",
+    "category": "remediate",
+    "priority": "P2",
+    "assessment": "ohno-cmdp01/02 (OHNO-VM-011/012, MECM distribution points, Endpoint Mgmt Team) lack the EnableCertPaddingCheck registry value, present since 2026-10-24; High 30-day deadline is 2026-11-23. OHNO-POAM-2026-010 names plugin 166555 (strong match) but is a STIG CAT II item rated Moderate with a 2027-01-22 completion, which is exactly the High maximum (60 days past deadline). The 2026-11-12 OU move and GPO link did not set the value in the 2026-11-14 scan. An exploit is available.",
+    "remediation_steps": [
+     "Deploy EnableCertPaddingCheck = 1 (REG_DWORD, per plugin solution) under HKLM/Software/Microsoft/Cryptography/Wintrust/Config and the Wow6432Node equivalent through the STIG GPO linked to the DP OU, or a MECM compliance setting.",
+     "Run gpupdate and gpresult on both DPs to verify the setting applies, and test that MECM package distribution still works.",
+     "Add the setting to the OHNO-BL-WS22-v2 golden template so rebuilt hosts inherit it.",
+     "Update POAM-010 to list plugin 166555 as High with this milestone, then rescan (milestone 2026-11-26) to confirm."
+    ],
+    "mitigating_controls": "CM-6 STIG hardening via GPO and WS2022 baseline OHNO-BL-WS22-v2 (score 0.969) reduces other exposure on these hosts but is not the control for this setting. MECM is HTTPS-only (OHNO-SW-011), protecting transport integrity. Falcon (SI-3) can detect or block malicious payloads. CM-7(5) AppLocker publisher rules still rely on signatures, which this weakness lets an attacker preserve.",
+    "control_gaps": "These hosts were built outside the golden template (POAM-010), and 9 STIG CAT II items are open on them. Signature-based allow-listing is what CVE-2013-3900 undermines. POAM-010 rates the weakness Moderate while policy severity is High.",
+    "owner": "Endpoint Mgmt Team (S. Haddad)",
+    "poam_reference": "OHNO-POAM-2026-010"
+   },
+   {
+    "plugin_id": "320378",
+    "name": "Splunk Enterprise heavy forwarder < 10.0.7 (SVD-2026-0601)",
+    "category": "critical",
+    "priority": "P1",
+    "assessment": "ohno-syslog01/02/03 (OHNO-VM-026/027/036, NOC) run Splunk 10.0.2 against fix 10.0.7; version matches OHNO_03_Software_Inventory.xlsx OHNO-SW-032, so this is not a version-detection false positive. It has persisted since 2026-10-10, 5 days past the 2026-11-09 deadline, and no POA&M covers it. OHNO-POAM-2026-006 matches only on asset and is a log-forwarding gap. The scan notes the upgrade is coordinated with ESC (common control provider).",
+    "remediation_steps": [
+     "Open a POA&M now, with ESC listed as dependency, and escalate to the owner's leadership per 4300 policy section 6.",
+     "Agree an upgrade date with ESC for 10.0.7 or later. Upgrade one collector at a time through a CCB change; syslog02 then syslog01, then syslog03 at APS-2, checking port 6514 intake and 9997 forwarding to ESC after each.",
+     "On each host check with splunk version and whether the Splunk Secure Gateway app is installed or enabled, and disable it as an interim measure if unused. This does not change the deadline.",
+     "Update OHNO-SW-032 and rescan to confirm plugin 320378 is gone."
+    ],
+    "mitigating_controls": "The collectors are in the SEC-TOOLS VLAN (10.110.60.0/24) and APS equivalent, reachable only through management segmentation (SSP section 7.4). RHEL 9.6 STIG baseline OHNO-BL-RHEL9-v2 (score 0.976) and FIPS mode harden the hosts, and Falcon (SI-3) can detect post-exploitation. mTLS on 9997 protects the forwarding path. None of these blocks a deserialization flaw in the management service.",
+    "control_gaps": "Port 8089/tcp is not listed in the SSP section 7.6 ports table, yet the scanner reached it, probably from the same VLAN. There is no POA&M, and the deadline has passed. The ESC dependency is not documented in the SSP or POA&M. Compensating controls do not change the deadline.",
+    "owner": "NOC (T. Lindgren per POAM-006); upgrade coordinated with ESC",
+    "poam_reference": "none"
+   },
+   {
+    "plugin_id": "378500",
+    "name": "KB5131090: Windows Server 2022 Security Update (November 2026)",
+    "category": "remediate",
+    "priority": "P2",
+    "assessment": "26 Windows Server 2022 hosts (all at ntoskrnl 10.0.20348.4405, expected 4520) are missing the November rollup, which was published 2026-11-10; the scan ran 4 days later. This is inside the SSP SI-2 window (Patch Tuesday + 7 days for servers, OHNO_01 SI-2). The hosts include DCs, Entra Connect, the issuing CA, Secret Server, MECM, SQL and both Veeam servers. The scanner shows exploits available, and the High deadline is 2026-12-14. October's cycle was 26 hosts on 10-17, 3 on 10-24, 1 on 10-31 and 0 by 11-14, so the cycle is working but a straggler lingered.",
+    "remediation_steps": [
+     "Confirm KB5131090 is approved and deployed in MECM (ohno-sup01 SUP, automatic deployment rule) with a server deadline of 2026-11-17.",
+     "Patch in waves: MECM/SUP infrastructure and DPs, then one DC per site, DHCP failover pairs one at a time, Entra Connect active and staging separately, Secret Server pair, Veeam servers when no jobs run, then the rest.",
+     "Handle ohno-exh01 (plugin 22313) and ohno-prt01 (plugin 378491) with their own plans.",
+     "Run a credentialed rescan after W07 and investigate any host still below 4520 as a missed deployment."
+    ],
+    "mitigating_controls": "Falcon on all servers (SI-3), WDAC on Tier 0 servers and AppLocker on others (CM-7(2), CM-7(5)), PAW-only RDP (SSP section 7.6), tiered administration (AC-6) and FTD/VRF segmentation (AC-4) make exploitation harder. ESC Splunk (SI-4) detects.",
+    "control_gaps": "The scanner flags exploits available on a rollup that touches Tier 0 hosts. Allow-listing does not stop memory-corruption or privilege flaws in the OS itself, and the DCs and CA are the highest-value targets. ohno-ca01 (offline root) was not scanned, so its patch level is unknown.",
+    "owner": "Endpoint Mgmt Team for MECM deployment; host owners per OHNO_02 (Identity, Backup, NOC, ITSM Teams)",
+    "poam_reference": "none (enter POA&M only if hosts miss the 2026-12-14 deadline)"
+   },
+   {
+    "plugin_id": "378491",
+    "name": "KB5131085: Windows Server 2019 Security Update (November 2026)",
+    "category": "remediate",
+    "priority": "P2",
+    "assessment": "ohno-prt01 (OHNO-VM-017, Endpoint Mgmt Team, legacy print server on Server 2019) is missing the November rollup (ntoskrnl 8040 vs 8155); new this scan, High, exploit available, deadline 2026-12-14. OHNO-POAM-2026-007 matches only on asset and covers SMB signing, a different weakness. The same host also has unsigned SMB (plugin 57608), so a network position plus an unpatched OS is a worse combination than either alone.",
+    "remediation_steps": [
+     "Deploy KB5131085 via MECM in the Patch Tuesday+7 window (by about 2026-11-17) and reboot in a print maintenance window.",
+     "Rescan with credentials to confirm ntoskrnl 17763.8155 or later and that plugin 378491 is gone.",
+     "Add the host's patch status to the weekly review until the print service moves to Server 2022 (plan in POAM-007)."
+    ],
+    "mitigating_controls": "DR-OHNO-001 compensating controls: Print VLAN ACL limits SMB to the MFD subnet and the server stores no files, which reduces who can reach it. Falcon (SI-3) and AppLocker (CM-7(5)) apply as on other servers. Both only reduce exposure or detect.",
+    "control_gaps": "OHNO-POAM-2026-007 and DR-OHNO-001 do not mention this patch gap. SMB signing is not required, so a relay path from the MFD subnet remains. The exploit-available flag raises priority over a routine Windows update.",
+    "owner": "Endpoint Mgmt Team (S. Haddad)",
+    "poam_reference": "none (OHNO-POAM-2026-007 is a different weakness)"
+   },
+   {
+    "plugin_id": "63155",
+    "name": "Microsoft Windows Unquoted Service Path Enumeration",
+    "category": "remediate",
+    "priority": "P2",
+    "assessment": "On ohno-sw01 (OHNO-VM-021, SolarWinds main poller, NOC) the service NOCCollectorSvc runs C:/Program Files/NOC Tools/Collector/noccollector.exe with an unquoted path. It reappeared after being clean in W03 and W04; the scan reports 2026-11-14 as first discovered, but history shows detections on 2026-10-10 and 2026-10-17. If this is treated as a continuing weakness the 30-day deadline was 2026-11-09, and the computed deadline of 2026-12-14 assumes the clock restarted. No POA&M exists. 'NOC Tools Collector' is not in OHNO_03_Software_Inventory.xlsx.",
+    "remediation_steps": [
+     "Confirm whether the Collector is a SolarWinds component or separate software, and check for CCB approval (CM-10, OHNO-SW-027). Add it to the software inventory or remove it.",
+     "Quote the ImagePath of NOCCollectorSvc (HKLM/SYSTEM/CurrentControlSet/Services/NOCCollectorSvc) via MECM script or GPO, and check ACLs on C:/ and C:/Program Files/NOC Tools for non-admin write access.",
+     "Find what reverted the earlier fix (product repair or reinstall) and ask the vendor for a corrected installer.",
+     "Rescan with credentials; open a POA&M before 2026-12-14 if it cannot be fixed by then."
+    ],
+    "mitigating_controls": "Only PAW-based admin RDP reaches the server (SSP section 7.6) and users have no local admin (CM-11), so a local attacker would first need a foothold. AppLocker publisher rules (CM-7(5)) can block an unsigned planted binary if enforced on this host. Falcon (SI-3) can detect the planted binary or service abuse.",
+    "control_gaps": "Default permissions on C:/Program Files usually need admin to plant a binary, which lowers practical risk, but the C:/ root permissions on this server are not documented. AppLocker enforcement on ohno-sw01 is not confirmed in the documents. The unlisted collector software suggests a CM-8/CM-10 gap.",
+    "owner": "NOC (ohno-sw01 owner per OHNO_02)",
+    "poam_reference": "none"
+   },
+   {
+    "plugin_id": "51192",
+    "name": "SSL Certificate Cannot Be Trusted",
+    "category": "remediate",
+    "priority": "P3",
+    "assessment": "ohno-con02 (OHNO-HW-067, Opengear console server, Network Team) presents its factory self-signed certificate on 443/tcp. It reappeared after a W05 gap, and ohno-con01 no longer reports it, so a certificate was likely replaced on only one unit. Medium deadline is 2027-01-29. OHNO-POAM-2026-005 matches only on asset (local admin accounts) and does not cover the certificate.",
+    "remediation_steps": [
+     "Issue a certificate from ohno-ca02 for ohno-con02 and install it through the Opengear web UI or CLI, matching what was done on ohno-con01.",
+     "Confirm the issuing chain is trusted on PAWs.",
+     "Rescan to confirm plugins 51192 and 57582 clear, and check why they appeared on the scans in an inconsistent pattern."
+    ],
+    "mitigating_controls": "Console servers sit on the OOB-MGMT VLAN 10.110.0.0/24, a separate management network with PAW-only administration (SSP sections 7.4, 7.6), so a man-in-the-middle needs access to that network. Admin access is logged via Secret Server session recording (AC-17(4)). These reduce exposure but do not fix certificate trust.",
+    "control_gaps": "OHNO_03 OHNO-SW-036 notes the Opengear OS does not support FIPS mode and relies on OOB isolation. The scanner on the SEC-TOOLS VLAN reaching the OOB VLAN is not described in the SSP PPS table. Shared local accounts on these devices (POAM-005) also weaken the isolation argument.",
+    "owner": "Network Team (R. Saavedra per POAM-005)",
+    "poam_reference": "none (OHNO-POAM-2026-005 is a different weakness)"
+   },
+   {
+    "plugin_id": "57582",
+    "name": "SSL Self-Signed Certificate",
+    "category": "remediate",
+    "priority": "P3",
+    "assessment": "Same host and cause as plugin 51192: the factory self-signed certificate on ohno-con02 (OHNO-HW-067). Medium, deadline 2027-01-29; no POA&M covers the certificate.",
+    "remediation_steps": [
+     "Replace the certificate on ohno-con02 with one issued by ohno-ca02 (same change as 51192).",
+     "Rescan to confirm 57582 and 51192 both clear."
+    ],
+    "mitigating_controls": "Same as 51192: OOB-MGMT VLAN separation and PAW-only admin paths reduce who can intercept traffic; session recording (AC-17(4)) detects misuse.",
+    "control_gaps": "Same as 51192: scanner reach into the OOB VLAN is not documented, and shared local admin accounts (POAM-005) remain.",
+    "owner": "Network Team (R. Saavedra per POAM-005)",
+    "poam_reference": "none (OHNO-POAM-2026-005 is a different weakness)"
+   },
+   {
+    "plugin_id": "41028",
+    "name": "SNMP Agent Default Community Name (public)",
+    "category": "remediate",
+    "priority": "P2",
+    "assessment": "The UPS network management cards fac-ups-a1-nmc and fac-ups-a2-nmc (10.110.0.91/.92, FEA Facilities equipment) answer to the default community 'public'. They are not in OHNO_02 and were scanned without credentials. OHNO-POAM-2026-013 describes SNMPv2c on the UPS NMCs (detector 'Nessus SNMP default/known community detection', original detection 2026-08-12) and is the same weakness, although code could not link it (no plugin ID). Its status is 'Risk Accepted (pending AO)' and DR-OHNO-004 is still Pending AO, so no approved acceptance exists.",
+    "remediation_steps": [
+     "Change the read community on both NMCs from 'public' to a non-default value now. This is a configuration change that does not need the NMC replacement scheduled for 2027-04-30.",
+     "Check the interim ACL on the OOB VLAN: the scanner (10.110.60.50), not ohno-sw01, received replies, so either the ACL is not enforced or the scanner is permitted. Fix or document it.",
+     "Update POAM-013 with plugin 41028 and the finding that the community is the default; obtain AO decision on DR-OHNO-004.",
+     "Decide with Facilities whether the NMCs belong in the OHNO inventory or are excluded from OHNO scanning. Rescan to confirm 'public' no longer responds."
+    ],
+    "mitigating_controls": "POAM-013 and DR-OHNO-004 describe a read-only community, OOB VLAN not reachable from user networks, and an ACL to one poller. Per SSP section 7.4 the OOB network is separate and PAW-administered. Together these limit who can query the device.",
+    "control_gaps": "The scan reached SNMP from ohno-nessus01, contradicting the single-poller ACL claim. The community is the well-known default, not a private string. The SSP says SNMPv3 is used (SC-8, PE-14, and the BMS MOU), which the NMCs contradict. DR-OHNO-004 is not approved, and the NMC assets are not in the inventory.",
+    "owner": "NOC (T. Lindgren) / FEA Facilities (R. Delacroix)",
+    "poam_reference": "OHNO-POAM-2026-013"
+   },
+   {
+    "plugin_id": "57608",
+    "name": "SMB Signing not required",
+    "category": "accepted_risk",
+    "priority": "P3",
+    "assessment": "ohno-prt01 (OHNO-VM-017) enables but does not require SMB signing; persisting since 2026-10-10, Medium deadline 2027-01-08. OHNO_04_POAM.xlsx OHNO-POAM-2026-007 matches by plugin (strong) and is on schedule: MFD firmware 60% done by 2026-11-14, enforce signing 2026-12-16, completion 2026-12-23. DR-OHNO-001 (OHNO_05_Security_Baseline.xlsx) is approved by the ISSM through 2026-12-31. The scanner flags an exploit available.",
+    "remediation_steps": [
+     "Finish MFD firmware updates (2026-12-09) and then set RequireSecuritySignature on ohno-prt01 (2026-12-16).",
+     "Rescan with credentials to confirm plugin 57608 clears, then close POAM-007 and DR-OHNO-001.",
+     "If the 2026-12-31 deviation expiry is at risk, renew it with CISO approval before expiry."
+    ],
+    "mitigating_controls": "DR-OHNO-001: Print VLAN ACL limits SMB to the MFD subnet and the server is not used for file storage; this reduces the relay surface. Signing is enabled but not required, so signing clients are protected. SSP section 7.6 lists signing as required elsewhere.",
+    "control_gaps": "The exception does not cover the unpatched OS (plugin 378491). DR-OHNO-001 is approved by the ISSM although 4300 policy section 6 assigns exception approval to the CISO. The SSP statement that SMB signing is required is not true for this host.",
+    "owner": "Endpoint Mgmt Team (S. Haddad)",
+    "poam_reference": "OHNO-POAM-2026-007"
+   }
+  ],
+  "scan_quality_notes": [
+   "Credentialed coverage is 93.5% (116 of 124 inventory hosts), below the 95% minimum in the 4300 policy. The 2026-10-10 to 2026-11-14 timeline shows 116 credentialed hosts each credentialed week, so the shortfall is persistent, not new.",
+   "The W05 scan (2026-11-07) was uncredentialed (0 credentialed hosts). Under policy an uncredentialed scan does not satisfy the weekly requirement, so there was no valid scan that week. Its 'resolved' items are not fixes: 108802 is the uncredentialed twin of 22313, and 201194 (OpenSSH < 9.8) appeared only in that banner-based scan.",
+   "Inventory hosts missed: ohno-chx01, ohno-chx02, ohno-chx21 and the two AP pools are marked N/A for authenticated scan in OHNO_02 (assessed via Intersight/Catalyst Center, not documented as a coverage exception). ohno-ca01 (offline root, powered off), ohno-fs-ns01 (OHNO_02 says 'Yes (ONTAP API)') and ohno-paw-pool (14 PAWs, MECM/agent) are real gaps.",
+   "If the 5 N/A lines are excluded from the denominator, coverage is 116/119 = 97.5%, but the policy does not define that exception and pooled lines (228 APs, 14 PAWs) mean line-level percentages understate device-level gaps. Document the denominator rule or fix the gaps.",
+   "fac-ups-a1-nmc and fac-ups-a2-nmc were scanned without credentials and are not in OHNO_02; they are FEA Facilities equipment (POAM-013). Under policy a host that cannot be authenticated counts as not scanned. Decide whether they are in scope.",
+   "Scanner signature currency (24 hours before scan, per policy section 3) is not stated in the scan data and cannot be checked.",
+   "Checks marked remote (320378, 51192, 57582, 41028, 57608) rely on banners or network responses. 320378's version matches the inventory, and the others are configuration facts, so none is treated as a false positive."
+  ],
+  "poam_actions": [
+   {
+    "action": "update",
+    "poam_id": "OHNO-POAM-2026-001",
+    "plugin_id": "232985",
+    "details": "Record patch applied 2026-11-19 and root cause (pre-patch snapshot restore); correct the Overdue flag; add a milestone for post-restore validation. Close only after a credentialed scan shows 12.3.1.1139 or later."
+   },
+   {
+    "action": "update",
+    "poam_id": "OHNO-POAM-2026-002",
+    "plugin_id": "22313",
+    "details": "Re-rate Critical (CVSS 10.0); document the PAW-VLAN restriction as a compensating control; submit CISO extension or risk acceptance because 2026-12-18 exceeds the 2026-11-24 maximum duration; report Late status to the FISMA scorecard team."
+   },
+   {
+    "action": "update",
+    "poam_id": "OHNO-POAM-2026-003",
+    "plugin_id": "334965",
+    "details": "Add plugin 334965 and CVE-2026-20267 to -20273; re-rate Critical; obtain CISO extension or risk acceptance because 2027-02-26 is about 124 days past deadline; add milestones to expedite hardware and to verify access control lists on 10.120.254.13/.14."
+   },
+   {
+    "action": "create",
+    "poam_id": "NEW (ID to be assigned)",
+    "plugin_id": "337685",
+    "details": "ohno-esx11 on ESXi 8.0 U3e (CVE-2026-47876): regressed after being clean. Enter before the 2026-11-29 deadline if the vLCM remediation is not verified by credentialed scan; milestones: confirm build, vLCM remediate, find drift cause, rescan."
+   },
+   {
+    "action": "create",
+    "poam_id": "NEW (ID to be assigned)",
+    "plugin_id": "320378",
+    "details": "Splunk heavy forwarders on ohno-syslog01/02/03 at 10.0.2 (CVE-2026-20251), past the 2026-11-09 deadline with no entry. Vendor dependency: ESC upgrade coordination; milestones per host; compensating controls within 7 days of entry."
+   },
+   {
+    "action": "update",
+    "poam_id": "OHNO-POAM-2026-010",
+    "plugin_id": "166555",
+    "details": "Add plugin 166555 as High (CVSS 8.8), deadline 2026-11-23; add milestone to deploy the registry setting through GPO; note the 2026-11-12 GPO move did not fix it; scheduled completion date is locked, so keep 2027-01-22 and do not extend."
+   },
+   {
+    "action": "update",
+    "poam_id": "OHNO-POAM-2026-013",
+    "plugin_id": "41028",
+    "details": "Add plugin 41028 and the finding that the community is 'public'; add a milestone to change the community now; record that the scanner reached SNMP despite the single-poller ACL; track AO decision on DR-OHNO-004. Do not report as accepted risk until approved."
+   },
+   {
+    "action": "create",
+    "poam_id": "NEW (ID to be assigned)",
+    "plugin_id": "n/a (scan coverage)",
+    "details": "Credentialed coverage 93.5% (below 95%) and an uncredentialed W05 scan, against RA-5/CA-7 and 4300 policy section 3. Milestones: fix ohno-fs-ns01 ONTAP API credential, scan ohno-ca01 when powered on, cover PAW pool, document N/A assets and alternative assessment, add pre-scan credential check."
+   },
+   {
+    "action": "update",
+    "poam_id": "OHNO-POAM-2026-008",
+    "plugin_id": "337685",
+    "details": "Reconcile milestone 1 (esx11-13 upgraded 2026-11-15) with OHNO_02, which still lists esx11 at firmware 5.2(2.240080) on 2026-11-21; note that the ESXi build issue is separate, but schedule the vLCM remediation of esx11 in the same maintenance."
+   }
+  ],
+  "trend_observations": [
+   "Policy Critical count fell from 8 (W01) to 4 (W06), and the 22 ESXi hosts cleared progressively (x22, x22, x6, then none, until esx11 returned). The fall hides persistence: Exchange (22313), the 3850 advisory (334965) and the Splunk HFs (320378) have been open every credentialed scan since 2026-10-10.",
+   "Regressions after a fix: Veeam vbr02 (fixed within 4 days, back on 10-31 after a snapshot restore), esx11 (clean 10-24 and 10-31, back now), the ohno-sw01 unquoted service path (clean 10-24 and 10-31, back now) and the ohno-con02 certificates (seen 10-31, absent 11-07, back now). Likely causes are restores, rebuilds or reinstalls from stale images; the documents do not confirm a cause for esx11 or sw01.",
+   "W05 was uncredentialed, so reappearance detection has a blind week and 'resolved since last scan' compares against a scan that could not see these findings. Treat 108802 and 201194 as artifacts of that scan; 201194 (OpenSSH < 9.8 on RHEL 9.6 hosts) never appeared in any credentialed scan, which points to a banner/backport false positive worth confirming.",
+   "Monthly rollups: the October rollup (plugin 365470) was on 26 hosts at 10-17, 3 at 10-24, 1 at 10-31 and gone by 11-14, i.e. roughly 2 weeks to clear with one straggler. The November rollup shows 27 hosts open at 4 days, which fits the same cycle, but watch for a repeat straggler.",
+   "Fixes that worked: the 2026-10-10 Criticals 347945, 337684, 343869 and 343870 and the Medium findings 18405 and 58453 disappeared from later credentialed scans.",
+   "Findings on the DPs (166555, 9 STIG CAT II items) track hosts built outside the golden template (POAM-010)."
+  ],
+  "document_discrepancies": [
+   "OHNO_02 OHNO-HW-015 lists ohno-esx11 on ESXi 8.0 U3k (build 25595708); the credentialed scan reports U3e build 24674464.",
+   "OHNO_02 OHNO-VM-034 still lists Veeam 12.3.0 'unpatched build' at the 2026-11-21 status date, while POAM-001 says it was patched 2026-11-19. POAM-001 comments say 'Overdue' but the Overdue? column is blank.",
+   "OHNO-POAM-008 says esx11-13 were upgraded 2026-11-15, but OHNO_02 (2026-11-21) lists esx11 at firmware 5.2(2.240080).",
+   "POAM-002 and POAM-003 rate Exchange and the 3850 issue High, and POAM-003 adjusts to Moderate, against CVSS 10.0 and 9.8 Critical policy severities. Both end dates exceed the 30-day Critical maximum without a documented CISO extension or risk acceptance.",
+   "POAM-010 rates the weakness Moderate while plugin 166555 is High under policy.",
+   "POAM-003 says the 3850 management plane is OOB-only, but OHNO_02 lists management IPs 10.120.254.13/.14, which are HQ campus addresses, and the scanner at 10.110.60.50 authenticated to them.",
+   "POAM-013 and DR-OHNO-004 claim an ACL to a single poller (ohno-sw01), but ohno-nessus01 obtained a SNMP response. POAM-013 status says Risk Accepted (pending AO) while DR-OHNO-004 is Pending AO; the SSP states SNMPv3 is used (SC-8, PE-14).",
+   "DR-OHNO-001 is approved by the ISSM, while the 4300 policy section 6 assigns exception approval to the CISO. The SSP ports table says SMB signing is required, which is not true for ohno-prt01.",
+   "SSP RA-5 and CA-7 say weekly credentialed scans cover OHNO, but W05 was uncredentialed and coverage is 93.5%; no POA&M tracks the shortfall.",
+   "Splunk port 8089/tcp reached by the scanner is not in the SSP section 7.6 ports table; the SSP does not document scanner access to the OOB VLAN.",
+   "The unquoted-path service NOCCollectorSvc ('NOC Tools Collector') is not in OHNO_03_Software_Inventory.xlsx.",
+   "fac-ups-a1-nmc and fac-ups-a2-nmc are scanned and tracked in POAM-013 but absent from OHNO_02, which excludes Facilities equipment.",
+   "For plugins 63155 and 337685 the scan's first_discovered/days_open (2026-11-14, 0 days) restart the clock after the earlier clean scans; history shows detections on 2026-10-10 and 10-17. Attachment H says repeat findings stay on the original POA&M; that interpretation would make both overdue.",
+   "The scan marks POAM-001 as the first detection on 2026-10-31 while the POA&M gives 2026-10-10 as first found; the policy clock reading depends on which date is used."
+  ],
+  "other_recommendations": [
+   "Find out why W05 ran uncredentialed (Secret Server checkout or credential expiry are plausible but not stated) and add a pre-scan credential check with an alert when credentialed hosts drop below 95%.",
+   "Reconcile the Tenable target list against OHNO_02 monthly and document N/A assets with the alternative assessment (Intersight and Catalyst Center compliance for chassis and APs, MECM for the PAW pool). Scan ohno-ca01 during its quarterly power-on and patch it then.",
+   "Add a post-restore and post-rebuild gate to the CCB process: check patch level and baseline (vLCM image compliance, Veeam version, template age) before the VM or host returns to service; alert on vLCM drift.",
+   "Use plugin IDs or CVEs in the POA&M Weakness Source Identifier so scan findings link automatically, and rate POA&M items by policy severity (CVSS), not by adjusted risk.",
+   "Confirm compensating controls are in place within 7 days of entry for Critical/High POA&M items, and record them in the SSP or a deviation (PAW-only access for ohno-exh01, interim ACLs for the 3850s).",
+   "Pull the 3850 replacement forward (hardware before 2027-01-15, or loaner stacks) because no vendor fix will arrive.",
+   "Confirm the RHEL OpenSSH finding 201194 is a backport false positive (rpm -q --changelog openssh | grep CVE; compare the RHSA for RHEL 9.6) and keep the credentialed scan as the authoritative check.",
+   "Sequence the November patching with Tier 0 care (one DC per site at a time, Entra Connect active and staging separately) and check the MECM deployment by 2026-11-17."
+  ]
+ }
+}

@@ -47,20 +47,22 @@ Claude receives these computed facts as well as the full documents. Code handles
 
 **Documents in context, not retrieval.** One system's documents plus the policies come to about 150k tokens. That fits in Claude's context, so the whole package goes in the system prompt with prompt caching instead of a vector search like Week 3's. Search would have broken the links the analysis depends on, between the scan, the inventory, the POA&M and the deviations.
 
-**Cost and caching.** Caching is per system with a 1-hour lifetime. The first analysis of a system in an hour writes the document cache (about $1.30). Later analyses and chat turns read it for a few cents. The analysis's JSON output format is part of the cached prefix, so the chat keeps its own cache entry: the first chat turn of the hour also pays about $1.30. One analysis of OHNO week 6 cost about $1.90, mostly the cache write and about 27k output tokens.
+**Model.** The tool runs on `claude-sonnet-5-5`. It started on `claude-opus-5-5` and was switched to cut cost after a side-by-side run on OHNO week 6 (see Evaluation). The two models matched on the category of all 13 findings and on every test case, at about half the price.
+
+**Cost and caching.** Caching is per system with a 1-hour lifetime. The first analysis of a system in an hour writes the document cache (about $0.65 on Sonnet 5.5, about $1.30 on Opus 5.5). Later analyses and chat turns read it for a few cents. The analysis's JSON output format is part of the cached prefix, so the chat keeps its own cache entry, and the first chat turn of the hour also pays for a cache write. One analysis of OHNO week 6 cost about $1.09 on Sonnet 5.5: the cache write plus about 41k output tokens. The same analysis on Opus 5.5 cost about $1.90, with about 27k output tokens and before the ATO control fields were added.
 
 ## What was reused
 
 - **Week 2 Prompt Lab:** the colors, the chat log (`addMessage`, `setBusy`) and the Markdown export. The API call moved to the server, so the page never holds the API key.
 - **Week 3 RAG tool:** pdfplumber for the policy PDFs, and the friendly error messages for API failures.
 - **Weeks 4–5:** prompts kept in text files.
-- **Week 6:** the model (`claude-opus-5-5`), JSON-schema structured output, refusal and max-tokens checks, the server-side fallback, and the evaluate-against-test-cases pattern.
+- **Week 6:** JSON-schema structured output, refusal and max-tokens checks, the server-side fallback, and the evaluate-against-test-cases pattern.
 
 ## Evaluation
 
-`python capstone/evaluate.py --no-ai` runs the free code checks: trends, POA&M matching, coverage. Without `--no-ai` it also analyzes five sample scans (about $4–6) and checks the categories, POA&M references and the notes.
+`python capstone/evaluate.py --no-ai` runs the free code checks: trends, POA&M matching, coverage. Without `--no-ai` it also analyzes five sample scans (about $4–6 on Opus 5.5; expect roughly half that on Sonnet 5.5) and checks the categories, POA&M references and the notes.
 
-A live run on OHNO week 6, with weeks 1–5 stored, is in `runs/ohno-w6-analysis.json`. The analysis:
+A live run on OHNO week 6, with weeks 1–5 stored, is in `runs/ohno-w6-analysis.json` (Opus 5.5) and `runs/ohno-w6-analysis-sonnet.json` (Sonnet 5.5). Both runs passed the week 6 test cases. They agreed on the category of all 13 findings and on 11 of 13 priorities. Sonnet's run also includes the per-finding ATO control comparison. The analysis:
 - linked the Exchange and Catalyst findings to POA&M-002 and POA&M-003, which code could only match by asset
 - flagged the ESXi, Veeam, service-path and certificate regressions
 - caught the UPS network cards missing from the inventory

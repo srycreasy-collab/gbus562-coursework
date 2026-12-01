@@ -127,7 +127,7 @@
     <section class="card"><h2>Likely false positives</h2><div id="fps"></div></section>
     <section class="card">
       <h2>All findings &amp; remediation</h2>
-      <div class="muted" style="font-size:13px;margin-bottom:6px">Click a row for the assessment, remediation steps and the facts code found.</div>
+      <div class="muted" style="font-size:13px;margin-bottom:6px">Click a row for the assessment, ATO control comparison, remediation steps and the facts code found.</div>
       <table><thead><tr><th>Pri</th><th>Plugin</th><th>Finding</th><th>Severity</th><th>Hosts</th><th>Deadline</th><th>Trend</th><th>Category</th></tr></thead><tbody id="findings"></tbody></table>
     </section>
     <section class="card"><h2>POA&amp;M actions</h2><div id="poam"></div></section>
@@ -346,6 +346,7 @@
       return `<div class="item ${cls}"><div class="title">${esc(f.priority)} &middot; ${esc(f.name)} <span class="muted">(${esc(f.plugin_id)})</span>
         ${c.policy_severity ? `<span class="sev ${c.policy_severity}">${c.policy_severity}</span>` : ""}</div>
         <p class="muted" style="font-size:13px">${esc(hostsText(c))}</p><p>${inline(f.assessment)}</p>
+        ${controlsHtml(f)}
         ${f.remediation_steps.length ? `<ol>${f.remediation_steps.map(s => `<li>${inline(s)}</li>`).join("")}</ol>` : ""}</div>`;
     };
     const crit = a.findings.filter(f => f.category === "critical");
@@ -374,6 +375,13 @@
     list("other", a.other_recommendations);
   }
 
+  // ATO control comparison for one finding (missing on analyses run before this field existed).
+  function controlsHtml(f) {
+    if (!f?.mitigating_controls && !f?.control_gaps) return "";
+    return `<p><strong>Mitigating controls (ATO):</strong> ${inline(f.mitigating_controls || "")}</p>
+      <p><strong>Control gaps:</strong> ${inline(f.control_gaps || "")}</p>`;
+  }
+
   function findingRows(ai, c) {
     const tr = el("tr", { class: "finding" });
     const trend = c.trend?.status || "";
@@ -388,6 +396,7 @@
     const hostTrend = Object.entries(c.trend?.hosts || {}).filter(([, v]) => v.status !== "persisting").map(([h, v]) => `${esc(h)}: ${esc(v.detail)}`).join("<br>");
     detail.innerHTML = `<td colspan="8"><div class="detail-grid">
       <div style="grid-column:1/-1">${ai ? inline(ai.assessment) : ""}</div>
+      ${controlsHtml(ai) ? `<div style="grid-column:1/-1">${controlsHtml(ai)}</div>` : ""}
       ${ai?.remediation_steps?.length ? `<div style="grid-column:1/-1"><strong>Steps</strong><ol>${ai.remediation_steps.map(s => `<li>${inline(s)}</li>`).join("")}</ol></div>` : ""}
       <div><strong>Owner:</strong> ${esc(ai?.owner || "")}</div>
       <div><strong>POA&amp;M (analysis):</strong> ${esc(ai?.poam_reference || "")}</div>
@@ -474,6 +483,8 @@
         `- Category: ${f.category.replace(/_/g, " ")}`, `- Severity: ${c.policy_severity || ""}; hosts: ${hostsText(c)}`,
         `- Deadline: ${c.policy_deadline || ""}${c.past_deadline ? " (past due)" : ""}; trend: ${c.trend?.status || "n/a"}`,
         `- Owner: ${f.owner}`, `- POA&M: ${f.poam_reference}`, "", f.assessment, "");
+      if (f.mitigating_controls) parts.push(`**Mitigating controls (ATO):** ${f.mitigating_controls}`, "");
+      if (f.control_gaps) parts.push(`**Control gaps:** ${f.control_gaps}`, "");
       f.remediation_steps.forEach((st, i) => parts.push(`${i + 1}. ${st}`));
       parts.push("");
     }
