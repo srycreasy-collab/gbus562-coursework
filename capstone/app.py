@@ -6,7 +6,8 @@ then open http://127.0.0.1:8562 (it opens automatically unless --no-browser is g
 
 The page uploads a Tenable CSV and picks a system (ESC or OHNO). This server parses and
 cross-references the scan (scan_parser.py), saves it to scan-history/ so later scans
-show trends (scan_history.py), and asks Claude for an analysis (analyzer.py). The chat
+show trends (scan_history.py), and asks Claude for an analysis (analyzer.py). Each
+completed analysis is also copied to runs/<system>_<scan>_<timestamp>.json. The chat
 panel asks follow-up questions about the same scan. The server only listens on
 127.0.0.1, and the API key never leaves it.
 
@@ -27,6 +28,7 @@ import json
 import threading
 import traceback
 import webbrowser
+from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -40,6 +42,7 @@ import upload_guard
 
 CAPSTONE_DIR = Path(__file__).resolve().parent
 PAGE = CAPSTONE_DIR / "static" / "index.html"
+RUNS_DIR = CAPSTONE_DIR / "runs"  # a copy of every completed analysis
 MAX_UPLOAD = 30 * 1024 * 1024  # bytes
 
 store = scan_history.HistoryStore()
@@ -98,11 +101,33 @@ def page_record(record: dict) -> dict:
     }
 
 
+def save_run(system: str, record: dict) -> None:
+    """Keep a copy of a completed analysis in runs/, one timestamped file per run."""
+    now = datetime.now()
+    path = RUNS_DIR / f"{system}_{record['id']}_{now:%Y%m%d-%H%M%S}.json"
+    run = {
+        "system": system,
+        "model": analyzer.MODEL,
+        "analyzed_at": now.isoformat(timespec="seconds"),
+        "scan": record["context"]["scan"],
+        "severity_counts": record["severity_counts"],
+        "analysis": record["analysis"],
+    }
+    try:
+        RUNS_DIR.mkdir(exist_ok=True)
+        path.write_text(json.dumps(run, indent=1, ensure_ascii=False), encoding="utf-8")
+        print(f"  saved runs/{path.name}", flush=True)
+    except OSError as error:  # the analysis is already stored in scan-history; don't fail the request
+        print(f"  could not save runs/{path.name}: {error}", flush=True)
+
+
 def run_analysis(system: str, record_id: str) -> dict:
     record = store.load(system, record_id)
     print(f"Analyzing {system} {record_id} ...", flush=True)
     analysis = analyzer.analyze(system, record["context"])
-    return store.update(system, record_id, analysis=analysis)
+    record = store.update(system, record_id, analysis=analysis)
+    save_run(system, record)
+    return record
 
 
 # --------------------------------------------------------------------------- handlers
