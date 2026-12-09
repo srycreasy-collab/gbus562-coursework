@@ -16,11 +16,13 @@ passed to the Anthropic client and never logged or sent to the browser.
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import anthropic
 
 import doc_loader
+import request_log
 
 CAPSTONE_DIR = Path(__file__).resolve().parent
 KEY_PATH = CAPSTONE_DIR.parents[1] / "api-key.txt"
@@ -130,9 +132,11 @@ def dumps(data) -> str:
 
 def run(**request):
     """Stream one request and return the final message, turning API errors into AnalyzerError."""
+    started = time.perf_counter()
     try:
         with client().beta.messages.stream(model=MODEL, **FALLBACK, **request) as stream:
             message = stream.get_final_message()
+        request_log.record_call(message, time.perf_counter() - started)
     except anthropic.AuthenticationError:
         raise AnalyzerError("Claude rejected the API key. Check api-key.txt.")
     except anthropic.PermissionDeniedError:
@@ -162,19 +166,22 @@ def text_of(message) -> str:
 
 def analyze(system: str, context: dict) -> dict:
     """Return the structured analysis of one scan (see ANALYSIS_SCHEMA)."""
-    message = run(
-        max_tokens=64000,
-        system=[reference_block(system), {"type": "text", "text": read_prompt("analyst.txt")}],
-        messages=[{
-            "role": "user",
-            "content": f"<scan_context>\n{dumps(context)}\n</scan_context>\n\nAnalyze this scan.",
-        }],
-        output_config={"effort": ANALYSIS_EFFORT, "format": {"type": "json_schema", "schema": ANALYSIS_SCHEMA}},
-    )
-    try:
-        return json.loads(text_of(message))
-    except json.JSONDecodeError as error:
-        raise AnalyzerError(f"Claude's analysis was not valid JSON ({error}).")
+    scan_name = (context.get("scan") or {}).get("scan_name", "")
+    with request_log.track(f"Analyze {system} scan {scan_name}") as tracked:
+        message = run(
+            max_tokens=64000,
+            system=[reference_block(system), {"type": "text", "text": read_prompt("analyst.txt")}],
+            messages=[{
+                "role": "user",
+                "content": f"<scan_context>\n{dumps(context)}\n</scan_context>\n\nAnalyze this scan.",
+            }],
+            output_config={"effort": ANALYSIS_EFFORT, "format": {"type": "json_schema", "schema": ANALYSIS_SCHEMA}},
+        )
+        tracked.output = text_of(message)
+        try:
+            return json.loads(tracked.output)
+        except json.JSONDecodeError as error:
+            raise AnalyzerError(f"Claude's analysis was not valid JSON ({error}).")
 
 
 def chat(system: str, context: dict, analysis: dict | None, history: list[dict], question: str) -> tuple[str, list[dict]]:
@@ -191,15 +198,17 @@ def chat(system: str, context: dict, analysis: dict | None, history: list[dict],
     # Cache breakpoint on the newest user turn, so the next turn reuses the conversation so far.
     request_messages = [dict(m) for m in messages]
     request_messages[-1] = {"role": "user", "content": [{"type": "text", "text": question, "cache_control": CACHE}]}
-    message = run(
-        max_tokens=16000,
-        system=[
-            reference_block(system),
-            {"type": "text", "text": read_prompt("assistant.txt")},
-            {"type": "text", "text": scan_block, "cache_control": CACHE},
-        ],
-        messages=request_messages,
-        output_config={"effort": CHAT_EFFORT},
-    )
+    with request_log.track(question) as tracked:
+        message = run(
+            max_tokens=16000,
+            system=[
+                reference_block(system),
+                {"type": "text", "text": read_prompt("assistant.txt")},
+                {"type": "text", "text": scan_block, "cache_control": CACHE},
+            ],
+            messages=request_messages,
+            output_config={"effort": CHAT_EFFORT},
+        )
+        tracked.output = text_of(message)
     content = [block.model_dump(mode="json", exclude_none=True) for block in message.content]
-    return text_of(message), messages + [{"role": "assistant", "content": content}]
+    return tracked.output, messages + [{"role": "assistant", "content": content}]
