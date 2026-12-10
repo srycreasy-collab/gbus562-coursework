@@ -15,6 +15,7 @@ passed to the Anthropic client and never logged or sent to the browser.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from pathlib import Path
@@ -22,6 +23,7 @@ from pathlib import Path
 import anthropic
 
 import doc_loader
+import mcp_server
 import request_log
 
 CAPSTONE_DIR = Path(__file__).resolve().parent
@@ -31,6 +33,7 @@ PROMPTS_DIR = CAPSTONE_DIR / "prompts"
 MODEL = "claude-sonnet-5-5"
 ANALYSIS_EFFORT = "high"   # thorough cross-referencing; an analysis takes a few minutes
 CHAT_EFFORT = "medium"     # quicker answers (effort does not affect the cached documents)
+MAX_TOOL_ROUNDS = 8        # most tool-use turns in one chat answer
 CACHE = {"type": "ephemeral", "ttl": "1h"}
 # If a safety classifier declines (security content can trip one), the server retries on a fallback model.
 FALLBACK = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
@@ -164,6 +167,35 @@ def text_of(message) -> str:
     return "".join(block.text for block in message.content if block.type == "text").strip()
 
 
+_tool_server = None
+_tool_defs: list[dict] | None = None
+
+
+def tool_server():
+    """The read-only MCP server (mcp_server.py), used in-process: same tools, no subprocess."""
+    global _tool_server, _tool_defs
+    if _tool_server is None:
+        _tool_server = mcp_server.build_server()
+        listed = asyncio.run(_tool_server.list_tools())
+        _tool_defs = [{"name": t.name, "description": t.description, "input_schema": t.input_schema} for t in listed]
+    return _tool_server
+
+
+def tool_definitions() -> list[dict]:
+    tool_server()
+    return _tool_defs
+
+
+def run_tool(name: str, arguments: dict) -> tuple[str, bool]:
+    """Run one MCP tool. Returns (text, is_error); a tool failure goes back to Claude, not the user."""
+    try:
+        result = asyncio.run(tool_server().call_tool(name, arguments))
+    except Exception as error:  # bad arguments, unknown system, unknown tool ...
+        return f"Tool error: {error}", True
+    text = "".join(getattr(block, "text", "") for block in result.content)
+    return text, bool(getattr(result, "is_error", False))
+
+
 def analyze(system: str, context: dict) -> dict:
     """Return the structured analysis of one scan (see ANALYSIS_SCHEMA)."""
     scan_name = (context.get("scan") or {}).get("scan_name", "")
@@ -195,20 +227,41 @@ def chat(system: str, context: dict, analysis: dict | None, history: list[dict],
         f"<analysis_shown_to_user>\n{dumps(analysis) if analysis else 'No analysis has been run yet.'}\n</analysis_shown_to_user>"
     )
     messages = history + [{"role": "user", "content": question}]
-    # Cache breakpoint on the newest user turn, so the next turn reuses the conversation so far.
-    request_messages = [dict(m) for m in messages]
-    request_messages[-1] = {"role": "user", "content": [{"type": "text", "text": question, "cache_control": CACHE}]}
+    system_blocks = [
+        reference_block(system),
+        {"type": "text", "text": read_prompt("assistant.txt")},
+        {"type": "text", "text": scan_block, "cache_control": CACHE},
+    ]
     with request_log.track(question) as tracked:
-        message = run(
-            max_tokens=16000,
-            system=[
-                reference_block(system),
-                {"type": "text", "text": read_prompt("assistant.txt")},
-                {"type": "text", "text": scan_block, "cache_control": CACHE},
-            ],
-            messages=request_messages,
-            output_config={"effort": CHAT_EFFORT},
-        )
+        for _ in range(MAX_TOOL_ROUNDS + 1):
+            # Cache breakpoint on the newest message, so the next call reuses the conversation so far.
+            request_messages = [dict(m) for m in messages]
+            last = request_messages[-1]
+            blocks = [{"type": "text", "text": last["content"]}] if isinstance(last["content"], str)                 else [dict(b) for b in last["content"]]
+            blocks[-1]["cache_control"] = CACHE
+            request_messages[-1] = {"role": last["role"], "content": blocks}
+            message = run(
+                max_tokens=16000,
+                system=system_blocks,
+                messages=request_messages,
+                tools=tool_definitions(),
+                output_config={"effort": CHAT_EFFORT},
+            )
+            # Stored unchanged (thinking blocks included), as the API requires on later turns.
+            content = [block.model_dump(mode="json", exclude_none=True) for block in message.content]
+            messages = messages + [{"role": "assistant", "content": content}]
+            if message.stop_reason != "tool_use":
+                break
+            results = []
+            for block in message.content:
+                if block.type == "tool_use":
+                    text, is_error = run_tool(block.name, block.input)
+                    print(f"  tool {block.name}({json.dumps(block.input, ensure_ascii=False)})"
+                          f"{' -> error' if is_error else ''}", flush=True)
+                    results.append({"type": "tool_result", "tool_use_id": block.id, "content": text,
+                                    **({"is_error": True} if is_error else {})})
+            messages = messages + [{"role": "user", "content": results}]
+        else:
+            raise AnalyzerError("Claude kept calling tools without answering. Try rephrasing the question.")
         tracked.output = text_of(message)
-    content = [block.model_dump(mode="json", exclude_none=True) for block in message.content]
-    return tracked.output, messages + [{"role": "assistant", "content": content}]
+    return tracked.output, messages

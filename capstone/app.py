@@ -36,6 +36,7 @@ from urllib.parse import parse_qs, urlparse
 
 import analyzer
 import doc_loader
+import mcp_server
 import scan_history
 import scan_parser
 import upload_guard
@@ -82,7 +83,8 @@ def page_record(record: dict) -> dict:
             text = message["content"]
         else:
             text = "".join(b.get("text", "") for b in message["content"] if b.get("type") == "text")
-        chat.append({"role": message["role"], "text": text})
+        if text:  # skip tool calls and tool results; only visible turns go to the page
+            chat.append({"role": message["role"], "text": text})
     return {
         "id": record["id"],
         "system": record["system"],
@@ -278,6 +280,7 @@ def main() -> int:
 
     global store
     store = scan_history.HistoryStore(args.history_dir)
+    mcp_server.store = store  # chat's lookup tools read the same stored scans
 
     print("Loading FISMA documents and policies ...", flush=True)
     for system in doc_loader.SYSTEMS:
