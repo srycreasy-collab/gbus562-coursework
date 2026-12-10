@@ -2,7 +2,9 @@
 My capstone is a Scan Analyzer tool, built from an ongoing problem at my previous job where vulnerability scans were run regularly, but system compliance staff did not have the ability to do scan analysis, leaving systems vulnerable and system teams in the dark about their status. Scanalyzer is a local web app that analyzes weekly vulnerability scans with Claude that can be used by ISSOs or system teams to analyze scan results for quick action. You upload a Tenable Security Center CSV and pick a system (ESC or OHNO - both synthetic). The app parses and cross-references the scan in code, then asks Claude to categorize each finding (critical, remediate, likely false positive, accepted risk), prioritize it, and recommend POA&M actions. A chat panel answers follow-up questions about the same scan. This tool simplifies analysis and helps systems prioritize and resolve vulnerabilities efficiently. All scans, system documentation, and Vulnerability Management policy are synthetic and do not represent any actual systems.
 
 ## Demo
-A link to a 3-5 minute recorded demo (a narrated screen recording of your tool at work; you don't need to appear on camera), such as an unlisted YouTube or Loom video, or the video file itself saved in your capstone folder. Also include at least one image: a screenshot of your tool, or a diagram of how it works, saved in your capstone folder and shown on the page.
+https://youtu.be/5VKz5him1wE
+
+https://github.com/srycreasy-collab/gbus562-coursework/blob/main/capstone/picture.png
 
 ## How to Run
 
