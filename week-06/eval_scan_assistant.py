@@ -33,6 +33,7 @@ import json
 import re
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -192,17 +193,19 @@ def run_cases(cases: list[dict]) -> list[dict]:
     facts = scan_facts(scan)
     results = []
     for case in cases:
-        print(f"Asking {case['id']}: {case['request']}", file=sys.stderr, flush=True)
-        result = dict(case)
+        asked_at = datetime.now().isoformat(timespec="seconds")
+        print(f"[{asked_at}] Asking {case['id']}: {case['request']}", file=sys.stderr, flush=True)
+        result = dict(case, asked_at=asked_at)
         try:
             reply, _ = analyzer.chat(SYSTEM, context, analysis, [], case["request"])
         except Exception as error:  # an API error fails this case, not the whole run
             result.update(reply="", checks={"failures": [], "passed": [], "needs_human": []},
+                          answered_at=datetime.now().isoformat(timespec="seconds"),
                           verdict="FAIL", reason=f"error: {type(error).__name__}: {error}", judged_by="code")
             results.append(result)
             continue
         checks = code_checks(case, reply, facts)
-        result.update(reply=reply, checks=checks)
+        result.update(reply=reply, checks=checks, answered_at=datetime.now().isoformat(timespec="seconds"))
         if checks["failures"]:
             result.update(verdict="FAIL", reason="; ".join(checks["failures"]), judged_by="code")
         elif checks["needs_human"]:

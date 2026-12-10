@@ -1,0 +1,27 @@
+PASS [code] #1 ESC ESC_VulnScan_W4_2026-1 trend 343870 -> expected 'reappeared': trend = reappeared
+-- analyzing ESC_VulnScan_W4_2026-10-22_Credentialed.csv ...
+   [claude-sonnet-5-5] input 17,826 | cache read 0 | cache write 147,609 | output 30,850
+PASS [ai  ] #2 ESC ESC_VulnScan_W4_2026-1 category 343870 -> expected 'critical': category = critical
+PASS [code] #3 ESC ESC_VulnScan_W5_2026-1 not_observable 343870 -> expected 'escp-capsm02': not observable on ['escp-capsm02']
+-- analyzing ESC_VulnScan_W5_2026-10-29_Uncredentialed.csv ...
+   [claude-sonnet-5-5] input 20,238 | cache read 147,609 | cache write 0 | output 23,142
+PASS [ai  ] #4 ESC ESC_VulnScan_W5_2026-1 category 201194 -> expected 'likely_false_positive': category = likely_false_positive
+PASS [ai  ] #5 ESC ESC_VulnScan_W5_2026-1 mentions:scan_quality_notes  -> expected 'uncredentialed': The W05 scan was uncredentialed (network-only). Under policy 4300 s3 it does not satisfy the weekly credentialed scan requirement. Credentia...
+PASS [code] #6 ESC ESC_VulnScan_W6_2026-1 trend 63155 -> expected 'reappeared': trend = reappeared
+PASS [code] #7 OHNO OHNO_VulnScan_W4_2026- trend 232985 -> expected 'reappeared': trend = reappeared
+PASS [code] #8 OHNO OHNO_VulnScan_W4_2026- poam_match 232985 -> expected 'OHNO-POAM-2026-001': strong matches = ['OHNO-POAM-2026-001']
+-- analyzing OHNO_VulnScan_W4_2026-10-31_Credentialed.csv ...
+   [claude-sonnet-5-5] input 15,303 | cache read 0 | cache write 158,066 | output 40,452
+PASS [ai  ] #9 OHNO OHNO_VulnScan_W4_2026- poam_reference 232985 -> expected 'OHNO-POAM-2026-001': poam_reference = OHNO-POAM-2026-001
+PASS [ai  ] #10 OHNO OHNO_VulnScan_W4_2026- category 232985 -> expected 'critical': category = critical
+-- analyzing OHNO_VulnScan_W5_2026-11-07_Uncredentialed.csv ...
+   [claude-sonnet-5-5] input 13,354 | cache read 158,066 | cache write 0 | output 26,536
+PASS [ai  ] #11 OHNO OHNO_VulnScan_W5_2026- category 201194 -> expected 'likely_false_positive': category = likely_false_positive
+-- analyzing OHNO_VulnScan_W6_2026-11-14_Credentialed.csv ...
+   [claude-sonnet-5-5] input 25,448 | cache read 158,066 | cache write 0 | output 48,127
+PASS [ai  ] #12 OHNO OHNO_VulnScan_W6_2026- poam_reference 22313 -> expected 'OHNO-POAM-2026-002': poam_reference = OHNO-POAM-2026-002
+PASS [ai  ] #13 OHNO OHNO_VulnScan_W6_2026- poam_reference 334965 -> expected 'OHNO-POAM-2026-003': poam_reference = OHNO-POAM-2026-003 (same condition; also relevant: OHNO-POAM-2026-005)
+PASS [code] #14 OHNO OHNO_VulnScan_W6_2026- coverage:hosts_not_in_inventory  -> expected 'fac-ups-a1-nmc': 2 value(s): ['fac-ups-a1-nmc', 'fac-ups-a2-nmc']
+PASS [ai  ] #15 OHNO OHNO_VulnScan_W6_2026- mentions:document_discrepancies  -> expected 'ups': fac-ups-a1-nmc and fac-ups-a2-nmc are scanned but not inventoried; OHNO_02 README excludes Facilities equipment while POAM-013 treats them a...
+
+15/15 checks passed
